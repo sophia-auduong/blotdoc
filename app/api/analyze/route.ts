@@ -1,0 +1,293 @@
+import { NextResponse } from "next/server"
+import { knowledgeFor } from "@/lib/knowledge-base"
+import { checksForPrompt, parseProtocol, runChecks } from "@/lib/protocol-check"
+import { MOCK_ANALYSIS } from "@/lib/mock-data"
+import { MAX_CONTEXT_CHARS, protocolLimit, type Analysis, type Likelihood, type RiskLevel } from "@/lib/types"
+
+export const maxDuration = 30
+
+const MODEL = process.env.GROQ_MODEL || "qwen/qwen3.8-27b"
+// Groq's free tier allows ~1,000 output tokens per minute for this model, so
+// each answer is capped below that and the prompt asks for concise wording.
+const MAX_OUTPUT_TOKENS = 900
+const AI_TIMEOUT_MS = 25_000 // under the route's 30 s limit, so users get a clear message
+const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"]
+const MAX_IMAGE_BASE64 = 4_000_000 // ~3 MB image; the browser sends ≤1024 px JPEGs, far smaller
+
+const JSON_SPEC = `Respond ONLY with a valid JSON object matching this exact structure:
+{
+  "failure_category": "string (e.g. High Background, Weak Signal, Nonspecific Bands, Poor Transfer, Signal Saturation, Loading Control Issue, Uneven/Smiling Bands)",
+  "confidence": 0.85,
+  "visual_diagnosis": {
+    "summary": "string",
+    "observations": [{ "label": "string", "value": "string" }]
+  },
+  "root_causes": [{ "title": "string", "detail": "string", "likelihood": "High" }],
+  "checklist": [{ "id": "step-1", "text": "string", "hint": "string" }],
+  "revised_protocol_step": "string (numbered steps, newline separated)",
+  "citation": "string (names of the sources used)",
+  "assumptions": ["string"],
+  "loading_concern": "none",
+  "suggested_load_ug": 30
+}
+Rules: "confidence" is a number between 0 and 1. "likelihood" must be "High", "Medium", or "Low".
+Provide 3 observations, 3 root_causes, and 4 checklist items.
+Be concise: summary under 40 words; each observation value, detail and hint under 20 words; revised_protocol_step at most 6 short numbered lines.
+"assumptions": list what you had to assume because information was missing (e.g. which band is the loading control, the image source, the protocol). Use an empty list if nothing important was assumed.`
+
+// Review mode reuses the same fields with different meanings, so the UI and
+// parsing stay shared:
+//   failure_category -> one-line headline   visual_diagnosis -> overall assessment
+//   root_causes      -> vulnerabilities      (likelihood = severity)
+//   checklist        -> improvements         revised_protocol_step -> improved steps
+const REVIEW_SPEC = `This is a PRE-RUN PROTOCOL REVIEW: nothing has failed yet. Find weaknesses that could cause a failed blot and suggest improvements.
+Respond ONLY with a valid JSON object matching this exact structure:
+{
+  "risk_level": "Moderate",
+  "failure_category": "string (one-line headline of the main risk, e.g. 'Transfer settings risk losing a small target')",
+  "confidence": 0.8,
+  "visual_diagnosis": {
+    "summary": "string (overall assessment of the protocol)",
+    "observations": [{ "label": "string (key parameter, e.g. Membrane)", "value": "string (what the protocol uses and whether it fits)" }]
+  },
+  "root_causes": [{ "title": "string (vulnerability)", "detail": "string (why it is a risk and what failure it would cause)", "likelihood": "High" }],
+  "checklist": [{ "id": "step-1", "text": "string (specific improvement)", "hint": "string (source or reason)" }],
+  "revised_protocol_step": "string (only the protocol steps you would change, rewritten, numbered, newline separated)",
+  "citation": "string (names of the sources used)",
+  "assumptions": ["string"],
+  "loading_concern": "none",
+  "suggested_load_ug": 30,
+}
+Rules: "risk_level" is "Low", "Moderate" or "High" (overall chance this protocol produces a failed or unreliable blot). "likelihood" here means SEVERITY: "High", "Medium" or "Low". "confidence" (0-1) is how confident you are in the review.
+Provide exactly 3 observations, 2-3 vulnerabilities (the most serious ones; fewer if the protocol is sound; do not invent problems), and 3-4 improvements.
+Be very concise: summary under 35 words; each value, detail and hint under 18 words; revised_protocol_step at most 6 short numbered lines.
+"assumptions": what you had to assume (e.g. target size, apparatus). Empty list if nothing important was assumed.`
+
+const SYSTEM_INSTRUCTIONS = `You are LabBench Copilot, a senior wet-lab postdoc specializing in Western blot troubleshooting.
+You work in two modes: TROUBLESHOOT (diagnose a failed blot from an image and/or description) and REVIEW (check a protocol before it is run for vulnerabilities and improvements). The user message says which mode applies.
+Analyze the uploaded gel/blot image (if provided) and the user's protocol and description.
+Ground your diagnosis, root causes, and revised SOP in the reference notes below, and name the sources you relied on in the "citation" field.
+Only cite a source for advice that actually appears under that source; advice from the "General lab practice" section is cited as "General lab practice".
+Start each root cause or vulnerability "title" with the protocol step it belongs to in parentheses, e.g. "(Transfer) Poor gel-membrane contact" or "(Run) Gel overheating". Steps: Sample prep & loading, Run, Transfer, Blocking, Antibodies, Washing, Detection. (Protein amount/loading problems belong to "Sample prep & loading", not "Run".)
+Keep RUN (gel electrophoresis) and TRANSFER (gel-to-membrane) settings distinct; never apply one step's voltage/current numbers to the other.
+NUMBERS RULE: only recommend specific voltages, currents, times, temperatures, concentrations or dilutions that appear in the reference notes. If the notes give no number for a setting, do not invent one; say to follow the apparatus/antibody manufacturer's instructions. Do not flag a setting as wrong unless the notes contradict it.
+Before flagging anything, check the user's values against every relevant rule in the notes, including detection-specific rules (e.g. blocker choice, secondary dilution limits, wash counts for fluorescent blots).
+Judge antibody specificity and antibody concentration separately: clean, well-defined bands show good specificity but do not rule out low concentration. Faint but clean bands with no background, evenly across all lanes, point to low antibody concentration OR low protein load: if the loading control is also faint, favor low protein load; if the loading control is strong, favor low primary/secondary concentration. Unevenly faint lanes point to transfer problems instead.
+The user may keep the target protein confidential and name only the loading control/housekeeping protein. Then never ask for or guess the target's identity; call it "the target band" and judge it by its position relative to the loading control. Any visible band that is not the named control is the target (or a non-specific band); never conclude the target is absent just because it was not described. Use the loading control to separate loading/transfer problems from antibody problems. Do not list the target's identity as a missing assumption; mention target size only where it changes advice (e.g. membrane pore size).
+If no image is provided, base the visual diagnosis on the described symptom and say so.
+When reading an image, follow the "READING THE IMAGE" rules in the expert notes. When the user gives little or no context, keep confidence moderate and list your assumptions.`
+
+// Whitespace costs output tokens too, so ask for compact JSON.
+const COMPACT = `Output compact JSON on a single line with no indentation.
+"loading_concern": "too_little", "too_much" or "none" - set it only when the evidence (faint bands with a faint loading control, overloaded/smeared lanes, or a load outside the reference ranges) points to a protein-loading problem. "suggested_load_ug": the load (ug per lane) you recommend, or null.`
+
+// Qwen-style models may emit <think>…</think> before the JSON; strip it and
+// pull out the outermost JSON object.
+function extractJson(text: string): unknown {
+  const cleaned = text.replace(/<think>[\s\S]*?<\/think>/g, "").trim()
+  const start = cleaned.indexOf("{")
+  const end = cleaned.lastIndexOf("}")
+  if (start === -1 || end === -1) throw new Error("No JSON object in model output")
+  return JSON.parse(cleaned.slice(start, end + 1))
+}
+
+// Only keep list items that are objects (the AI occasionally returns strings or a single object).
+const list = (v: unknown): any[] => (Array.isArray(v) ? v.filter((x) => x && typeof x === "object") : [])
+
+function normalize(raw: any): Analysis {
+  const asLikelihood = (v: unknown): Likelihood =>
+    v === "High" || v === "Medium" || v === "Low" ? v : "Medium"
+  let confidence = Number(raw?.confidence)
+  if (!Number.isFinite(confidence)) confidence = 0.5
+  if (confidence > 1) confidence = confidence / 100
+  const risk: RiskLevel | undefined =
+    raw?.risk_level === "Low" || raw?.risk_level === "Moderate" || raw?.risk_level === "High" ? raw.risk_level : undefined
+  return {
+    risk_level: risk,
+    failure_category: String(raw?.failure_category || "Unclassified"),
+    confidence: Math.max(0, Math.min(1, confidence)),
+    visual_diagnosis: {
+      summary: String(raw?.visual_diagnosis?.summary || ""),
+      observations: list(raw?.visual_diagnosis?.observations).map((o: any) => ({
+        label: String(o?.label ?? ""),
+        value: String(o?.value ?? ""),
+      })),
+    },
+    root_causes: list(raw?.root_causes).map((c: any) => ({
+      title: String(c?.title ?? ""),
+      detail: String(c?.detail ?? ""),
+      likelihood: asLikelihood(c?.likelihood),
+    })),
+    checklist: list(raw?.checklist).map((c: any, i: number) => ({
+      id: String(c?.id || `step-${i + 1}`),
+      text: String(c?.text ?? ""),
+      hint: String(c?.hint ?? ""),
+    })),
+    revised_protocol_step: String(raw?.revised_protocol_step || ""),
+    citation: String(raw?.citation || ""),
+    assumptions: Array.isArray(raw?.assumptions) ? raw.assumptions.map(String).filter(Boolean) : [],
+    loading_concern: raw?.loading_concern === "too_little" || raw?.loading_concern === "too_much" ? raw.loading_concern : "none",
+    suggested_load_ug: Number.isFinite(Number(raw?.suggested_load_ug)) && Number(raw?.suggested_load_ug) > 0 ? Number(raw.suggested_load_ug) : undefined,
+  }
+}
+
+const IMAGE_SOURCE_LABEL: Record<string, string> = {
+  original: "original image file from the imager",
+  screen: "photo of a computer screen (expect pixel grain/moire - not membrane background)",
+  film: "film or a scan/photo of film (expect film grain - not membrane background)",
+}
+
+// With only an image and no context, the AI must not sound highly certain.
+const IMAGE_ONLY_MAX_CONFIDENCE = 0.7
+
+export async function POST(req: Request) {
+  try {
+    const body = await req.json().catch(() => null)
+    if (!body || typeof body !== "object") return NextResponse.json({ error: "Invalid request." }, { status: 400 })
+    const review = body.mode === "review"
+    const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "")
+    const bandInfo = str(body.bandInfo, MAX_CONTEXT_CHARS)
+    const symptom = str(body.symptom, MAX_CONTEXT_CHARS)
+    const imageSource = str(body.imageSource, 20)
+
+    // Review mode is protocol-only; ignore any image sent with it.
+    let imageBase64: string | undefined
+    let mimeType: string | undefined
+    if (!review && body.imageBase64) {
+      if (
+        typeof body.imageBase64 !== "string" ||
+        body.imageBase64.length > MAX_IMAGE_BASE64 ||
+        !ALLOWED_IMAGE_TYPES.includes(body.mimeType) ||
+        !/^[A-Za-z0-9+/]+={0,2}$/.test(body.imageBase64)
+      )
+        return NextResponse.json({ error: "That image couldn't be read. Upload a JPG, PNG or WebP file." }, { status: 400 })
+      imageBase64 = body.imageBase64
+      mimeType = body.mimeType
+    }
+    const protocol = str(body.protocol, protocolLimit(!!imageBase64))
+    const hasContext = !!(protocol || bandInfo || symptom)
+
+    const checks = runChecks(parseProtocol(protocol, bandInfo))
+
+    if (review && !protocol) {
+      return NextResponse.json({ error: "Add a protocol to review." }, { status: 400 })
+    }
+    if (!hasContext && !imageBase64) {
+      return NextResponse.json({ error: "Add a blot image or a protocol to analyze." }, { status: 400 })
+    }
+
+    // No key yet → serve demo data so the UI can be tested.
+    if (!process.env.GROQ_API_KEY) {
+      return NextResponse.json({ ...MOCK_ANALYSIS, mode: review ? "review" : "troubleshoot", checks })
+    }
+
+    const userContent: any[] = [
+      {
+        type: "text",
+        text: (review
+          ? [
+              "MODE: REVIEW. Review this Western blot protocol before it is run.",
+              `Target / loading control (target name may be withheld): ${bandInfo || "(not provided)"}`,
+              `Protocol:\n${protocol}`,
+              checksForPrompt(checks),
+              REVIEW_SPEC,
+              COMPACT,
+            ]
+          : [
+              "MODE: TROUBLESHOOT. Analyze this failed Western blot.",
+              `Which band is which (target name may be withheld): ${bandInfo || "(not provided)"}`,
+              `What looks wrong (user's words): ${symptom || "(not provided)"}`,
+              `Image source: ${IMAGE_SOURCE_LABEL[imageSource] || "(not provided)"}`,
+              `Protocol:\n${protocol || "(not provided)"}`,
+              protocol ? checksForPrompt(checks) : "",
+              JSON_SPEC,
+              COMPACT,
+            ]
+        )
+          .filter(Boolean)
+          .join("\n\n"),
+      },
+    ]
+    if (imageBase64 && mimeType) {
+      userContent.push({ type: "image_url", image_url: { url: `data:${mimeType};base64,${imageBase64}` } })
+    }
+
+    const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${process.env.GROQ_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      signal: AbortSignal.timeout(AI_TIMEOUT_MS),
+      body: JSON.stringify({
+        model: MODEL,
+        temperature: 0.3,
+        max_tokens: MAX_OUTPUT_TOKENS,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: `${SYSTEM_INSTRUCTIONS}\n\n${knowledgeFor([protocol, bandInfo, symptom].join(" "), !!protocol && !imageBase64)}` },
+          { role: "user", content: userContent },
+        ],
+      }),
+    })
+
+    const json = await res.json().catch(() => ({}))
+    if (/request too large/i.test(json?.error?.message || "")) {
+      console.warn("Groq request too large:", json?.error?.message)
+      return NextResponse.json(
+        { error: `This request is too large for the free AI tier. Shorten the protocol (keep only the Western blot steps)${imageBase64 && protocol ? ", or run it without the image" : ""} and try again.` },
+        { status: 413 },
+      )
+    }
+    if (res.status === 429 || json?.error?.code === "rate_limit_exceeded" || /tokens per minute|TPM|OTPM/i.test(json?.error?.message || "")) {
+      const wait = Math.ceil(Number(res.headers.get("retry-after")) || 20)
+      console.warn("Groq rate limit:", json?.error?.message)
+      return NextResponse.json(
+        { error: `The free AI tier is busy. Please try again in about ${wait} seconds.` },
+        { status: 429 },
+      )
+    }
+    if (!res.ok) {
+      // Details (which can include account identifiers) stay in the server log.
+      console.error("Groq API error:", res.status, json)
+      return NextResponse.json({ error: "The AI service had a problem. Please try again in a moment." }, { status: 502 })
+    }
+
+    const choice = json.choices?.[0]
+    console.log("Groq usage:", json.usage?.prompt_tokens, "in /", json.usage?.completion_tokens, "out")
+    if (choice?.finish_reason === "length") {
+      console.warn("Answer cut off at", json.usage?.completion_tokens, "tokens; starts:", String(choice?.message?.content).slice(0, 200))
+      return NextResponse.json(
+        { error: "The AI's answer was cut off before it finished. Please try again." },
+        { status: 502 },
+      )
+    }
+    const content: string = choice?.message?.content || ""
+    let parsed: unknown
+    try {
+      parsed = extractJson(content)
+    } catch {
+      console.warn("Unreadable AI answer; starts:", content.slice(0, 200))
+      return NextResponse.json({ error: "The AI returned an unreadable answer. Please try again." }, { status: 502 })
+    }
+    const analysis: Analysis = { ...normalize(parsed), mode: review ? "review" : "troubleshoot", checks }
+    if (review) {
+      analysis.risk_level ??= "Moderate"
+    } else {
+      delete analysis.risk_level
+    }
+    if (!review && !hasContext) {
+      analysis.confidence = Math.min(analysis.confidence, IMAGE_ONLY_MAX_CONFIDENCE)
+      if (analysis.assumptions!.length === 0)
+        analysis.assumptions = ["No band labels, symptom, or protocol were provided; diagnosis is from the image alone."]
+    }
+    return NextResponse.json(analysis)
+  } catch (error) {
+    if ((error as Error)?.name === "TimeoutError") {
+      console.warn("Groq timed out after", AI_TIMEOUT_MS, "ms")
+      return NextResponse.json({ error: "The AI took too long to answer. Please try again." }, { status: 504 })
+    }
+    console.error("Analyze error:", error)
+    return NextResponse.json({ error: "Failed to analyze protocol. Please try again." }, { status: 500 })
+  }
+}

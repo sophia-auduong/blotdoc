@@ -1,0 +1,9 @@
+Western blot protocol - p-AKT (Ser473), target 60 kDa
+1. Lyse cells in RIPA buffer, load 15 ug per lane.
+2. Run 12% SDS-PAGE gel at 200 V for 45 min at room temperature.
+3. Semi-dry transfer to 0.45 um nitrocellulose, 25 V for 30 min.
+4. Block in 5% milk/TBST for 1 h.
+5. Primary p-AKT 1:500 in 5% milk overnight at 4 C.
+6. Wash 1 x 5 min TBST.
+7. HRP secondary 1:5000 for 1 h RT.
+8. Wash 3 x 5 min TBST, ECL, expose on film.
