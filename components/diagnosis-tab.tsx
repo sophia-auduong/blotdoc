@@ -62,9 +62,11 @@ export function DiagnosisTab({ analysis, submitted }: { analysis: Analysis; subm
             {analysis.risk_level} risk
           </span>
         )}
-        <span className="rounded-full bg-indigo-600 px-3 py-1 text-sm font-semibold text-white">
-          {analysis.failure_category}
-        </span>
+        {(analysis.issues?.length ? analysis.issues : [analysis.failure_category]).map((issue) => (
+          <span key={issue} className="rounded-full bg-indigo-600 px-3 py-1 text-sm font-semibold text-white">
+            {issue}
+          </span>
+        ))}
         <div className="flex items-center gap-2 text-sm text-slate-600">
           <div className="h-2 w-28 overflow-hidden rounded-full bg-slate-200">
             <div className="h-full rounded-full bg-indigo-500" style={{ width: `${pct}%` }} />
@@ -114,7 +116,12 @@ export function DiagnosisTab({ analysis, submitted }: { analysis: Analysis; subm
             <li key={i} className="flex items-start gap-3 rounded-md border border-slate-200 p-3">
               <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-indigo-500" />
               <div className="flex-1">
-                <div className="text-sm font-medium text-slate-800">{c.title}</div>
+                <div className="text-sm font-medium text-slate-800">
+                  {c.title}
+                  {(analysis.issues?.length ?? 0) > 1 && c.issue && (
+                    <span className="ml-2 rounded bg-indigo-50 px-1.5 py-0.5 text-[11px] font-medium text-indigo-700">{c.issue}</span>
+                  )}
+                </div>
                 <div className="text-sm text-slate-600">{c.detail}</div>
               </div>
               <span

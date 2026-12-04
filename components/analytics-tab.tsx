@@ -17,7 +17,8 @@ export function AnalyticsTab({ history, onClear }: { history: HistoryEntry[]; on
   const counts: Record<string, number> = isSample
     ? SAMPLE
     : history.reduce<Record<string, number>>((acc, h) => {
-        acc[h.category] = (acc[h.category] || 0) + 1
+        // A blot with several issues ("A + B") counts toward each one.
+        for (const c of h.category.split(" + ")) acc[c] = (acc[c] || 0) + 1
         return acc
       }, {})
 

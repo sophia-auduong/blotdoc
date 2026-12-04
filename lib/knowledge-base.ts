@@ -151,6 +151,33 @@ READING THE IMAGE (do this first):
   the target: even vs uneven across lanes is the key clue (even + faint -> load or
   antibody concentration; uneven -> transfer). Then judge specificity (extra bands,
   smears) and background.
+- VISUAL SIGNATURES (name EVERY pattern present; one blot can have several issues):
+  curved U/V-shaped bands = smiling; distorted/drooping/wavy bands in some lanes = run
+  problem; solid black flat-topped bands with no internal detail = saturation; dark or
+  hazy membrane where bands barely stand out = high background (not weak signal);
+  faint bands on a clean light background = weak signal; bands beyond the expected
+  ones = non-specific; downward smear below a band = degradation; dark vertical
+  streaks/blotches = blocking or washing; some lanes strong and neighbors faint =
+  uneven loading or transfer. If bands are clean, even and specific, say there is no
+  major issue rather than inventing one.
+FAILURE PATTERNS (author's verdicts):
+- Smiling bands: loading technique (heat samples properly, minimal loading dye, wells
+  overfilled and spilling) or gel run too fast/hot. Fix: lower voltage, pre-cool
+  reagents to 4 C, check loading-dye concentration, load less volume.
+- Misshapen/distorted bands: improper running conditions, expired running buffer,
+  voltage too high. Fix: fresh running buffer, lower voltage.
+- High background WITH weak bands: blocking problem (better blocking solution, longer
+  or more concentrated blocking) or primary too dilute. Try re-imaging at lower
+  brightness/contrast before changing the protocol.
+- Extra/non-specific bands: primary or secondary too concentrated, or a non-specific
+  primary (use a better-validated antibody raised against the target; check
+  cross-reactivity); also too little blocking or washing (increase time/number).
+- Saturation: primary too concentrated, too few/short washes, or too much protein.
+  Fix: dilute the primary further, wash longer, load less.
+- Weak signal: antibody too dilute (increase) or low protein (concentrate the sample or
+  use a more efficient lysis buffer).
+- Uneven lanes: uneven loading (re-check protein concentrations) or transfer contact
+  (roll the gel onto the membrane, remove bubbles, consider wet transfer).
 GENERAL:
 - Choose run and transfer settings from (1) target protein size in kDa, (2) amount of
   protein loaded, and (3) the apparatus. If these are missing from the protocol, state
@@ -200,9 +227,8 @@ TRANSFER:
   cooling (ice pack / 4 C), or low voltage (~30 V) overnight in the cold. Do not raise wet
   transfer voltage beyond the tank manufacturer's limits - excess voltage overheats the
   buffer. A 40-50 kDa protein transfers well under standard conditions.
-- Saturated signal: shorten exposure, reduce antibody or protein load, use a digital
-  imager with wide dynamic range, and check for burned-out (flat-topped) bands before
-  quantifying.
+- Saturated signal: also shorten exposure and use a digital imager with wide dynamic
+  range before quantifying.
 - Loading-control problems: verify equal loading with a total-protein stain (Ponceau S)
   or housekeeping protein; an uneven loading control invalidates quantification until
   loading is fixed.
@@ -256,12 +282,21 @@ MEMBRANE & HANDLING (speckles/blotches):
 
 const FLUORESCENT_HINTS = /\b(irdye|odyssey|li-?cor|licor|near[- ]infrared|nir|fluorescen\w*|800cw|680rd|680lt|intercept)\b/i
 
-// Bio-Rad's transfer-power and membrane sections judge protocol settings; without a
-// protocol they are dropped to keep the request inside the free tier's token limit.
+// Sections left out when they can't help, to stay inside the free tier's token limit:
+// - Bio-Rad's transfer-power and membrane sections judge protocol settings, so they
+//   need a protocol (and are dropped with an image, which uses ~1,800 tokens itself).
+// - Well-volume and host-species notes duplicate the coded Protocol Check, whose
+//   results are sent to the AI anyway; dropped when an image is attached.
+// - Abcam's low/high-MW run and transfer settings matter for reviewing a protocol, not
+//   for reading a photo (the coded check covers pore size); dropped with an image.
 const SETTINGS_ONLY = /=== SOURCE 4:[\s\S]*?(?==== SOURCE 5:)|=== SOURCE 6:[\s\S]*?(?==== LABBENCH)/g
+const CODED_CHECK_NOTES = /SAMPLE PREP & LOADING - well volume[\s\S]*?(?=ANTIBODIES - read specificity)/
+const MW_SETTINGS = /=== SOURCE 5:[\s\S]*?(?==== SOURCE 6:|=== LABBENCH)/
 
 /** Knowledge base for one request: core notes, plus the sections that apply. */
-export function knowledgeFor(userText: string, hasProtocol = true): string {
-  const core = hasProtocol ? LAB_KNOWLEDGE_BASE : LAB_KNOWLEDGE_BASE.replace(SETTINGS_ONLY, "")
+export function knowledgeFor(userText: string, opts: { hasProtocol: boolean; hasImage: boolean }): string {
+  let core = LAB_KNOWLEDGE_BASE
+  if (!opts.hasProtocol || opts.hasImage) core = core.replace(SETTINGS_ONLY, "")
+  if (opts.hasImage) core = core.replace(CODED_CHECK_NOTES, "").replace(MW_SETTINGS, "")
   return FLUORESCENT_HINTS.test(userText) ? core + LICOR_FLUORESCENT_KB : core
 }

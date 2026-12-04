@@ -16,13 +16,13 @@ const MAX_IMAGE_BASE64 = 4_000_000 // ~3 MB image; the browser sends ≤1024 px 
 
 const JSON_SPEC = `Respond ONLY with a valid JSON object matching this exact structure:
 {
-  "failure_category": "string (e.g. High Background, Weak Signal, Nonspecific Bands, Poor Transfer, Signal Saturation, Loading Control Issue, Uneven/Smiling Bands)",
+  "issues": ["string (each visible problem, most important first, 1-3 items; e.g. High Background, Weak Signal, Nonspecific Bands, Poor Transfer, Signal Saturation, Smiling Bands, Run Distortion, Degradation, Loading Control Issue; or 'No Major Issues' for a clean blot)"],
   "confidence": 0.85,
   "visual_diagnosis": {
     "summary": "string",
     "observations": [{ "label": "string", "value": "string" }]
   },
-  "root_causes": [{ "title": "string", "detail": "string", "likelihood": "High" }],
+  "root_causes": [{ "issue": "string (one of issues)", "title": "string", "detail": "string", "likelihood": "High" }],
   "checklist": [{ "id": "step-1", "text": "string", "hint": "string" }],
   "revised_protocol_step": "string (numbered steps, newline separated)",
   "citation": "string (names of the sources used)",
@@ -31,8 +31,9 @@ const JSON_SPEC = `Respond ONLY with a valid JSON object matching this exact str
   "suggested_load_ug": 30
 }
 Rules: "confidence" is a number between 0 and 1. "likelihood" must be "High", "Medium", or "Low".
-Provide 3 observations, 3 root_causes, and 4 checklist items.
-Be concise: summary under 40 words; each observation value, detail and hint under 20 words; revised_protocol_step at most 6 short numbered lines.
+Provide 3 observations, 3 root_causes, and 4 checklist items in total, shared across the issues (cover each issue at least once).
+"issues": list a second or third issue ONLY if it is clearly visible on its own; most blots have one or two. Never list a cause as an issue (e.g. low protein load explains Weak Signal; it is not a separate "Loading Control Issue" unless the loading control itself is uneven).
+Be concise: summary under 35 words; each observation value and detail under 18 words; each hint under 12 words; revised_protocol_step at most 5 short numbered lines.
 "assumptions": list what you had to assume because information was missing (e.g. which band is the loading control, the image source, the protocol). Use an empty list if nothing important was assumed.`
 
 // Review mode reuses the same fields with different meanings, so the UI and
@@ -104,7 +105,11 @@ function normalize(raw: any): Analysis {
     raw?.risk_level === "Low" || raw?.risk_level === "Moderate" || raw?.risk_level === "High" ? raw.risk_level : undefined
   return {
     risk_level: risk,
-    failure_category: String(raw?.failure_category || "Unclassified"),
+    failure_category: String(
+      (Array.isArray(raw?.issues) && raw.issues.filter((x: unknown) => typeof x === "string" && x.trim()).slice(0, 3).join(" + ")) ||
+        raw?.failure_category ||
+        "Unclassified",
+    ),
     confidence: Math.max(0, Math.min(1, confidence)),
     visual_diagnosis: {
       summary: String(raw?.visual_diagnosis?.summary || ""),
@@ -113,7 +118,11 @@ function normalize(raw: any): Analysis {
         value: String(o?.value ?? ""),
       })),
     },
+    issues: Array.isArray(raw?.issues)
+      ? raw.issues.filter((x: unknown) => typeof x === "string" && x.trim()).map((x: string) => x.trim()).slice(0, 3)
+      : undefined,
     root_causes: list(raw?.root_causes).map((c: any) => ({
+      issue: typeof c?.issue === "string" && c.issue.trim() ? c.issue.trim() : undefined,
       title: String(c?.title ?? ""),
       detail: String(c?.detail ?? ""),
       likelihood: asLikelihood(c?.likelihood),
@@ -225,7 +234,7 @@ export async function POST(req: Request) {
         max_tokens: MAX_OUTPUT_TOKENS,
         response_format: { type: "json_object" },
         messages: [
-          { role: "system", content: `${SYSTEM_INSTRUCTIONS}\n\n${knowledgeFor([protocol, bandInfo, symptom].join(" "), !!protocol && !imageBase64)}` },
+          { role: "system", content: `${SYSTEM_INSTRUCTIONS}\n\n${knowledgeFor([protocol, bandInfo, symptom].join(" "), { hasProtocol: !!protocol, hasImage: !!imageBase64 })}` },
           { role: "user", content: userContent },
         ],
       }),
@@ -241,9 +250,15 @@ export async function POST(req: Request) {
     }
     if (res.status === 429 || json?.error?.code === "rate_limit_exceeded" || /tokens per minute|TPM|OTPM/i.test(json?.error?.message || "")) {
       const wait = Math.ceil(Number(res.headers.get("retry-after")) || 20)
+      const daily = /per day|TPD|RPD/i.test(json?.error?.message || "")
+      const when = wait > 90 ? `${Math.ceil(wait / 60)} minutes` : `${wait} seconds`
       console.warn("Groq rate limit:", json?.error?.message)
       return NextResponse.json(
-        { error: `The free AI tier is busy. Please try again in about ${wait} seconds.` },
+        {
+          error: daily
+            ? `The free AI tier's daily limit has been reached. Please try again in about ${when}.`
+            : `The free AI tier is busy. Please try again in about ${when}.`,
+        },
         { status: 429 },
       )
     }

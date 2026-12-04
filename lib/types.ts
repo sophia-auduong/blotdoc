@@ -11,6 +11,7 @@ export interface RootCause {
   title: string
   detail: string
   likelihood: Likelihood
+  issue?: string // which issue this cause explains (multi-issue diagnoses)
 }
 
 export interface ChecklistItem {
@@ -48,7 +49,8 @@ export interface Analysis {
   suggested_load_ug?: number
   risk_level?: RiskLevel // review mode only
   assumptions?: string[] // what the AI had to assume because context was missing
-  failure_category: string
+  issues?: string[] // troubleshoot: every issue found, most important first (max 3)
+  failure_category: string // headline; for several issues, "A + B"
   confidence: number // 0–1
   visual_diagnosis: { summary: string; observations: Observation[] }
   root_causes: RootCause[]
