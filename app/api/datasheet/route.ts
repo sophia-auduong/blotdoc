@@ -27,6 +27,29 @@ const UA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
 const cache = new Map<string, { at: number; data: DatasheetInfo }>()
 const TTL_MS = 24 * 60 * 60 * 1000
+const MAX_CACHE = 500
+const MAX_REDIRECTS = 3
+
+/** Fetch a vendor page, checking every redirect hop *before* following it. */
+async function fetchVendorPage(url: string, vendor: Vendor): Promise<Response | { error: string }> {
+  const deadline = AbortSignal.timeout(15000)
+  let current = url
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    const res = await fetch(current, {
+      headers: { "User-Agent": UA, Accept: "text/html" },
+      redirect: "manual",
+      signal: deadline,
+    })
+    if (res.status < 300 || res.status >= 400) return res
+    const location = res.headers.get("location")
+    if (!location) return res
+    const next = new URL(location, current)
+    if (next.protocol !== "https:" || !vendor.hosts.includes(next.hostname.toLowerCase()))
+      return { error: "The vendor page redirected somewhere unexpected." }
+    current = next.toString()
+  }
+  return { error: "The vendor page redirected too many times." }
+}
 
 function pageText(html: string) {
   return html
@@ -87,15 +110,9 @@ export async function POST(req: Request) {
     const hit = cache.get(r.url)
     if (hit && Date.now() - hit.at < TTL_MS) return NextResponse.json(hit.data)
 
-    const res = await fetch(r.url, {
-      headers: { "User-Agent": UA, Accept: "text/html" },
-      redirect: "follow",
-      signal: AbortSignal.timeout(15000),
-    })
-    // Redirects must stay on the vendor's own site.
-    const finalHost = new URL(res.url).hostname.toLowerCase()
-    if (!r.vendor.hosts.includes(finalHost))
-      return NextResponse.json({ error: "The vendor page redirected somewhere unexpected." }, { status: 502 })
+    // Redirects must stay on the vendor's own site (checked hop by hop).
+    const res = await fetchVendorPage(r.url, r.vendor)
+    if ("error" in res) return NextResponse.json({ error: res.error }, { status: 502 })
     if (res.status === 404)
       return NextResponse.json({ error: `${r.vendor.name} has no product page for that catalog number.` }, { status: 404 })
     if (!res.ok)
@@ -115,6 +132,7 @@ export async function POST(req: Request) {
 
     const host = title?.match(/\b(rabbit|mouse|rat|goat|sheep|chicken|donkey|llama)\b/i)?.[1]?.toLowerCase()
     const data: DatasheetInfo = { vendor: r.vendor.name, product: title, url: res.url, low: wb.low, high: wb.high, host }
+    if (cache.size >= MAX_CACHE) cache.delete(cache.keys().next().value!) // drop the oldest
     cache.set(r.url, { at: Date.now(), data })
     return NextResponse.json(data)
   } catch (error) {
