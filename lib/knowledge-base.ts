@@ -180,6 +180,9 @@ FAILURE PATTERNS (author's verdicts):
 - Uneven lanes: uneven loading or poor transfer contact. Fix: re-check protein
   concentrations; roll the gel onto the membrane and remove bubbles; consider
   switching to wet transfer.
+- Washing (author's rule, overrides other notes): 3 x 5 min or 3 x 10 min TBST washes are
+  normal. Very few cases call for shorter or fewer washes - never recommend them. Only
+  advise checking the washes: enough of them, and the correct volume of TBST.
 GENERAL:
 - Choose run and transfer settings from (1) target protein size in kDa, (2) amount of
   protein loaded, and (3) the apparatus. If these are missing from the protocol, state

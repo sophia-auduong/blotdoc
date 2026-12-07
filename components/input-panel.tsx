@@ -117,6 +117,9 @@ export function InputPanel(props: Props) {
   const hasImage = !!file && !review
   const limit = protocolLimit(hasImage)
   const tooLong = protocol.length > limit
+  // Photo-only diagnosis is unreliable (the vision model misreads band shapes),
+  // so a photo needs at least a symptom button or a few words.
+  const needSymptom = hasImage && !context.symptom.trim()
 
   return (
     <section className="space-y-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -198,7 +201,11 @@ export function InputPanel(props: Props) {
       <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/60 p-4">
         <div>
           <h2 className="text-sm font-semibold text-slate-800">{review ? "1" : "2"}. Quick context</h2>
-          <p className="text-xs text-slate-500">Optional, but a few words here greatly improve accuracy.</p>
+          <p className="text-xs text-slate-500">
+            {hasImage
+              ? "With a photo, pick at least one “What looks wrong?” option. Everything else is optional."
+              : "Optional, but a few words here greatly improve accuracy."}
+          </p>
         </div>
         <label className="block">
           <span className="mb-1 block text-xs font-medium text-slate-700">
@@ -221,7 +228,10 @@ export function InputPanel(props: Props) {
           <>
             <label className="block">
               <span className="mb-1 block text-xs font-medium text-slate-700">
-                What looks wrong? <span className="font-normal text-slate-400">(tap all that apply)</span>
+                What looks wrong?{" "}
+                <span className={needSymptom ? "font-medium text-amber-700" : "font-normal text-slate-400"}>
+                  {hasImage ? "(required with a photo - tap all that apply)" : "(tap all that apply)"}
+                </span>
               </span>
               <div className="mb-2 flex flex-wrap gap-1.5">
                 {SYMPTOMS.map((sym) => {
@@ -364,11 +374,18 @@ export function InputPanel(props: Props) {
         {protocolError && <p className="mt-1 text-xs text-red-700">{protocolError}</p>}
       </div>
 
+      {needSymptom && (
+        <p className="text-xs text-amber-700">
+          Tap at least one &ldquo;What looks wrong?&rdquo; option (or describe it). The AI can misread band shapes from a
+          photo alone, and this makes the diagnosis much more accurate.
+        </p>
+      )}
+
       {error && <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
       <button
         onClick={onAnalyze}
-        disabled={loading || extracting || !hasInput || tooLong}
+        disabled={loading || extracting || !hasInput || tooLong || needSymptom}
         className="flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
       >
         {loading ? (
