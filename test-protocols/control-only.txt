@@ -1,0 +1,4 @@
+1. Load 30 ug per lane on a 12% gel, run at 120 V for 90 min.
+2. Semi-dry transfer to 0.45 um nitrocellulose, 25 V 30 min.
+3. Block 5% milk/TBST 1 h. Primary 1:1000 overnight 4 C.
+4. Wash 3 x 10 min TBST. HRP secondary 1:5000 1 h RT. Wash 3 x 10 min, ECL.

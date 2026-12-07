@@ -280,10 +280,16 @@ export function runChecks(p: ParsedProtocol, datasheet?: DatasheetInfo | null): 
 /** Compact summary of the checks for the AI prompt. */
 export function checksForPrompt(items: CheckItem[]): string {
   const relevant = items.filter((i) => i.status !== "ok")
-  if (!relevant.length) return "Automated protocol checks: no issues found in the values that could be read."
+  const passed = [...new Set(items.filter((i) => i.status === "ok").map((i) => i.label))]
+  const okLine = passed.length
+    ? `Verified OK by these checks (correct - do NOT flag them as problems): ${passed.join("; ")}.`
+    : ""
+  if (!relevant.length)
+    return ["Automated protocol checks: no issues found in the values that could be read.", okLine].filter(Boolean).join("\n")
   return (
     "Automated protocol checks (exact, computed in code - treat as facts, include them in your answer):\n" +
-    relevant.map((i) => `- [${i.status.toUpperCase()}] ${i.label}: ${i.message}`).join("\n")
+    relevant.map((i) => `- [${i.status.toUpperCase()}] ${i.label}: ${i.message}`).join("\n") +
+    (okLine ? "\n" + okLine : "")
   )
 }
 

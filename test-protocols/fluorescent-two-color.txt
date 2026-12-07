@@ -1,0 +1,8 @@
+Two-color fluorescent Western - target 75 kDa (rabbit) with beta-actin 42 kDa (mouse)
+1. Load 20 ug per lane, run 4-12% Bis-Tris gel at 150 V for 60 min.
+2. Transfer to standard PVDF (0.45 um), wet transfer 100 V 60 min.
+3. Block in 5% milk/TBST 1 h.
+4. Primaries: rabbit anti-target 1:1000 and mouse anti-beta-actin 1:5000 in 5% milk/TBST overnight 4 C.
+5. Wash 4 x 5 min TBST.
+6. Secondaries: IRDye 800CW goat anti-rabbit and IRDye 680RD goat anti-mouse, 1:15000, 1 h RT.
+7. Wash 4 x 5 min TBST, rinse in TBS, scan on Odyssey.

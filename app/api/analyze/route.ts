@@ -32,7 +32,8 @@ const JSON_SPEC = `Respond ONLY with a valid JSON object matching this exact str
 }
 Rules: "confidence" is a number between 0 and 1. "likelihood" must be "High", "Medium", or "Low".
 Provide 3 observations, 3 root_causes, and 4 checklist items in total, shared across the issues (cover each issue at least once).
-"issues": list a second or third issue ONLY if it is clearly visible on its own; most blots have one or two. Never list a cause as an issue (e.g. low protein load explains Weak Signal; it is not a separate "Loading Control Issue" unless the loading control itself is uneven).
+Root causes and checklist: for each issue, use the matching FAILURE PATTERNS entry first, and put its named "Fix:" actions in the checklist before general advice.
+"issues": list a second or third issue ONLY if it is clearly visible on its own; most blots have one. With no description from the user, default to one issue unless a second is unmistakable. Never list a cause as an issue (e.g. low protein load explains Weak Signal; it is not a separate "Loading Control Issue" unless the loading control itself is uneven).
 Be concise: summary under 35 words; each observation value and detail under 18 words; each hint under 12 words; revised_protocol_step at most 5 short numbered lines.
 "assumptions": list what you had to assume because information was missing (e.g. which band is the loading control, the image source, the protocol). Use an empty list if nothing important was assumed.`
 
@@ -60,7 +61,8 @@ Respond ONLY with a valid JSON object matching this exact structure:
   "suggested_load_ug": 30,
 }
 Rules: "risk_level" is "Low", "Moderate" or "High" (overall chance this protocol produces a failed or unreliable blot). "likelihood" here means SEVERITY: "High", "Medium" or "Low". "confidence" (0-1) is how confident you are in the review.
-Provide exactly 3 observations, 2-3 vulnerabilities (the most serious ones; fewer if the protocol is sound; do not invent problems), and 3-4 improvements.
+Provide exactly 3 observations, 0-3 vulnerabilities (only real defects; do not invent problems), and 3-4 improvements.
+A sound protocol gets "risk_level": "Low" with 0 or 1 minor vulnerabilities; "Low" is a normal, expected answer. Never list as a vulnerability: a setting the automated checks verified OK, a value you merely cannot verify (e.g. a typical dilution like 1:1000 with no datasheet) - put "check the datasheet" in the checklist instead - or a setting the reference notes do not contradict.
 Be very concise: summary under 35 words; each value, detail and hint under 18 words; revised_protocol_step at most 6 short numbered lines.
 "assumptions": what you had to assume (e.g. target size, apparatus). Empty list if nothing important was assumed.`
 
@@ -230,7 +232,7 @@ export async function POST(req: Request) {
       signal: AbortSignal.timeout(AI_TIMEOUT_MS),
       body: JSON.stringify({
         model: MODEL,
-        temperature: 0.3,
+        temperature: 0,
         max_tokens: MAX_OUTPUT_TOKENS,
         response_format: { type: "json_object" },
         messages: [

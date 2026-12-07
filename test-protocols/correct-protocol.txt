@@ -1,0 +1,9 @@
+Western blot protocol - total ERK1/2, target 42/44 kDa; loading control GAPDH 37 kDa
+1. Lyse cells in RIPA with protease inhibitors, BCA assay, load 25 ug per lane in 20 uL.
+2. Run 10% SDS-PAGE gel at 120 V for 75 min in fresh running buffer, apparatus on ice.
+3. Wet transfer to 0.45 um nitrocellulose, 100 V for 60 min at 4 C. Check with Ponceau S.
+4. Block in 5% non-fat milk/TBST for 1 h at room temperature.
+5. Primary rabbit anti-ERK1/2 1:1000 in 5% BSA/TBST overnight at 4 C.
+6. Wash 3 x 10 min TBST.
+7. HRP goat anti-rabbit IgG 1:5000 in 5% milk/TBST for 1 h at room temperature.
+8. Wash 3 x 10 min TBST, ECL, image on a digital imager with auto-exposure below saturation.

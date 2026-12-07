@@ -1,0 +1,8 @@
+Western blot - target 55 kDa
+1. Load 30 ug per lane on a 10% gel, run at 120 V for 80 min.
+2. Wet transfer to 0.45 um PVDF, 100 V 60 min.
+3. Block 5% milk/TBST 1 h.
+4. Primary rabbit anti-target 1:1000 in 5% BSA overnight 4 C.
+5. Wash 3 x 10 min TBST.
+6. Secondary HRP goat anti-mouse IgG 1:5000 1 h RT.
+7. Wash 3 x 10 min TBST, ECL.

@@ -1,0 +1,5 @@
+1. Load 30 ug lysate per lane on a 10% gel.
+2. Run at 200 V for 40 min at room temperature, no cooling or ice pack.
+3. Wet transfer to 0.2 um PVDF, 100 V for 60 min with ice pack.
+4. Block 5% milk/TBST 1 h, primary 1:1000 overnight 4 C, wash 3 x 10 min.
+5. HRP secondary 1:10000 1 h RT, wash 3 x 10 min, ECL.

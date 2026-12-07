@@ -170,14 +170,16 @@ FAILURE PATTERNS (author's verdicts):
   or more concentrated blocking) or primary too dilute. Try re-imaging at lower
   brightness/contrast before changing the protocol.
 - Extra/non-specific bands: primary or secondary too concentrated, or a non-specific
-  primary (use a better-validated antibody raised against the target; check
-  cross-reactivity); also too little blocking or washing (increase time/number).
+  primary; also too little blocking or washing. Fix: dilute the antibodies; switch to
+  a better-validated antibody raised against the target and check its
+  cross-reactivity; block and wash longer/more often.
 - Saturation: primary too concentrated, too few/short washes, or too much protein.
   Fix: dilute the primary further, wash longer, load less.
-- Weak signal: antibody too dilute (increase) or low protein (concentrate the sample or
-  use a more efficient lysis buffer).
-- Uneven lanes: uneven loading (re-check protein concentrations) or transfer contact
-  (roll the gel onto the membrane, remove bubbles, consider wet transfer).
+- Weak signal: antibody too dilute or low protein. Fix: increase antibody
+  concentration; concentrate the sample or switch to a more efficient lysis buffer.
+- Uneven lanes: uneven loading or poor transfer contact. Fix: re-check protein
+  concentrations; roll the gel onto the membrane and remove bubbles; consider
+  switching to wet transfer.
 GENERAL:
 - Choose run and transfer settings from (1) target protein size in kDa, (2) amount of
   protein loaded, and (3) the apparatus. If these are missing from the protocol, state

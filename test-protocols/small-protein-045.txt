@@ -1,0 +1,5 @@
+Western blot - target LC3B 14-16 kDa
+1. Load 30 ug per lane on a 15% gel, run at 120 V.
+2. Transfer to 0.45 um nitrocellulose, wet transfer 100 V for 90 min.
+3. Block 5% milk/TBST 1 h. Rabbit anti-LC3B 1:1000 overnight 4 C.
+4. Wash 3 x 10 min TBST. HRP goat anti-rabbit 1:5000 1 h RT. Wash 3 x 10 min, ECL.
