@@ -117,6 +117,7 @@ def main():
     suite, out_path = sys.argv[1], sys.argv[2]
     dry = "--dry-run" in sys.argv
     cases = SUITES[suite]
+    errors = 0  # consecutive failed calls
     with open(out_path, "w") as out:
         for i, (name, case) in enumerate(cases):
             p = payload(case)
@@ -135,6 +136,10 @@ def main():
             print(f"[{i + 1}/{len(cases)}] {name}: {s} {d.get('risk_level') or d.get('failure_category') or d.get('error')}", flush=True)
             if s == 429 and "daily" in str(d.get("error")):
                 print("STOPPED: daily limit reached", flush=True)
+                break
+            errors = errors + 1 if s != 200 else 0
+            if errors >= 2:  # server or AI problem: don't burn the rest of the day's limit
+                print("STOPPED: two failed calls in a row - check the server before re-running", flush=True)
                 break
     print("DONE", flush=True)
 
