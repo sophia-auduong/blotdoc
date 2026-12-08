@@ -123,7 +123,9 @@ export function Workbench() {
           <div className="p-5">
             {analysis.demo && tab !== "analytics" && (
               <p className="mb-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                Sample data. Add GROQ_API_KEY to .env.local to get live AI results.
+                {analysis === MOCK_ANALYSIS
+                  ? "Example result. Add a blot photo or a protocol on the left, then run an analysis to see your own."
+                  : "Sample data. Add GROQ_API_KEY to .env.local to get live AI results."}
               </p>
             )}
             {tab === "diagnosis" && <DiagnosisTab analysis={analysis} submitted={submitted} />}

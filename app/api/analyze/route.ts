@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { knowledgeFor } from "@/lib/knowledge-base"
 import { checksForPrompt, parseProtocol, runChecks } from "@/lib/protocol-check"
 import { MOCK_ANALYSIS } from "@/lib/mock-data"
+import { checkVisitorLimit, recordVisitorUse, visitorId } from "@/lib/usage-limit"
 import { MAX_CONTEXT_CHARS, protocolLimit, type Analysis, type Likelihood, type RiskLevel } from "@/lib/types"
 
 export const maxDuration = 30
@@ -192,6 +193,10 @@ export async function POST(req: Request) {
       return NextResponse.json({ ...MOCK_ANALYSIS, mode: review ? "review" : "troubleshoot", checks })
     }
 
+    const visitor = visitorId(req)
+    const overLimit = checkVisitorLimit(visitor)
+    if (overLimit) return NextResponse.json({ error: overLimit, limit: "visitor" }, { status: 429 })
+
     const userContent: any[] = [
       {
         type: "text",
@@ -258,7 +263,7 @@ export async function POST(req: Request) {
       return NextResponse.json(
         {
           error: daily
-            ? `The free AI tier's daily limit has been reached. Please try again in about ${when}.`
+            ? `This demo runs on a free AI tier shared by all visitors, and today's allowance has been used up. Please try again in about ${when}.`
             : `The free AI tier is busy. Please try again in about ${when}.`,
         },
         { status: 429 },
@@ -279,6 +284,7 @@ export async function POST(req: Request) {
         { status: 502 },
       )
     }
+    recordVisitorUse(visitor) // the AI answered, so this used part of the shared daily allowance
     const content: string = choice?.message?.content || ""
     let parsed: unknown
     try {

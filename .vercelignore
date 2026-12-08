@@ -1,0 +1,11 @@
+# Test material: never deployed. (test-images/cst/ holds copyrighted CST figures.)
+test-images/
+test-results/
+test-protocols/
+head-to-head/
+
+# Never upload local secrets or build output (Vercel skips these by default too)
+.env*
+.next/
+node_modules/
+*.tsbuildinfo
