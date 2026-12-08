@@ -299,9 +299,88 @@ const CODED_CHECK_NOTES = /SAMPLE PREP & LOADING - well volume[\s\S]*?(?=ANTIBOD
 const MW_SETTINGS = /=== SOURCE 5:[\s\S]*?(?==== SOURCE 6:|=== LABBENCH)/
 
 /** Knowledge base for one request: core notes, plus the sections that apply. */
-export function knowledgeFor(userText: string, opts: { hasProtocol: boolean; hasImage: boolean }): string {
+export function knowledgeFor(
+  userText: string,
+  opts: { hasProtocol: boolean; hasImage: boolean; symptomText?: string; protocolChars?: number },
+): string {
   let core = LAB_KNOWLEDGE_BASE
   if (!opts.hasProtocol || opts.hasImage) core = core.replace(SETTINGS_ONLY, "")
   if (opts.hasImage) core = core.replace(CODED_CHECK_NOTES, "").replace(MW_SETTINGS, "")
-  return FLUORESCENT_HINTS.test(userText) ? core + LICOR_FLUORESCENT_KB : core
+  if (FLUORESCENT_HINTS.test(userText)) core += LICOR_FLUORESCENT_KB
+  // A photo costs ~1,800 tokens, so photo requests get at most 2 CST chunks, or 1 when
+  // the protocol is long too (worst case stays under Groq's 7,000-token request cap).
+  const max = !opts.hasImage ? undefined : (opts.protocolChars ?? 0) > 1000 ? 1 : 2
+  return opts.symptomText ? core + cstNotesFor(opts.symptomText, max) : core
+}
+
+// ---- CST troubleshooting-guide notes (paraphrased) ---------------------------
+// Source: Cell Signaling Technology, Western Blotting Troubleshooting Guide (read
+// 2026-12-06). Each chunk is added only to TROUBLESHOOT requests whose symptom or
+// band description matches its trigger, so unrelated cases and protocol reviews
+// don't change and photo requests stay under the per-request token cap.
+const CST_HEADER = `
+=== SOURCE 8: Cell Signaling Technology (CST) - Western Blotting Troubleshooting Guide ===
+Use alongside the author's verdicts. When the specific signature described here matches
+what the user reports, it can be the lead cause.`
+
+const CST_CHUNKS: { trigger: RegExp; text: string }[] = [
+  {
+    // whole membrane black (not just the bands), ghost/white bands
+    trigger: /\bblack\b[^.;]*\b(background|blot|membrane)\b|ghost|white band|negative band/i,
+    text: `
+- Whole membrane black (not just the bands), often with white "ghost" bands: usually
+  too much HRP secondary, worst with high-sensitivity ECL. Fix: dilute the secondary
+  several-fold (e.g. 1:2,000 -> 1:10,000) before touching the primary. Hazy background
+  with FAINT bands is not this - follow the author's high-background rule.`,
+  },
+  {
+    // smear above expected size
+    trigger: /smear|above the expected|higher than (expected|predicted)|larger than (expected|predicted)|glycos/i,
+    text: `
+- Smear ABOVE the expected size: usually glycosylation (biology, not technique).
+  Confirm with PNGase F (strips N-glycans; band collapses to predicted size). Don't
+  lead with degradation (smears downward) or overloading. Unsheared DNA from incomplete
+  lysis can also smear lanes -> sonicate.`,
+  },
+  {
+    // target missing: check the biology first
+    trigger: /no band|no signal|not detect|nothing (shows|appears)|missing|absent|blank|phospho|secret|cytokine/i,
+    text: `
+- Target missing but loading control/total protein fine: CHECK THE BIOLOGY before
+  changing antibody or load. Is it expressed in this sample (databases, literature,
+  positive-control sample)? Phospho/modified forms are often near zero without
+  stimulation -> positive-control treatment, phosphatase + protease inhibitors.
+  Secreted proteins (e.g. cytokines) leave the cell -> probe concentrated culture
+  medium or block secretion (e.g. Brefeldin A). Some antibodies detect only
+  over-expressed protein (datasheet sensitivity). Membrane/nuclear/mitochondrial
+  targets need sonication. Never re-use diluted antibody.`,
+  },
+  {
+    // extra/lower bands: degradation and real biological bands
+    trigger: /extra band|band below|bands below|multiple band|additional band|degrad|band fades|bands fade/i,
+    text: `
+- Degradation: a lower band (or downward smear) that grows as the lysate ages while the
+  full-length band fades. Fix: protease AND phosphatase inhibitors, fresh lysate, keep
+  cold. Real extra bands also come from isoforms and modified forms (check the
+  datasheet/UniProt), tissue lysates, or too much protein with a sensitive antibody.`,
+  },
+  {
+    // primary diluent: milk vs BSA (generic, so lowest priority)
+    trigger: /faint|weak|pale|haz|background|extra band|non-?specific|\bmilk\b|\bbsa\b/i,
+    text: `
+- Primary diluent depends on the antibody: milk is stricter (less background, fewer
+  extra bands) but can suppress signal; BSA keeps signal but can add background. Use
+  the datasheet's buffer. Lead cause only if the user's protocol shows a diluent that
+  fits the symptom (weak + milk, or background/extra bands + BSA); otherwise at most a
+  checklist item.`,
+  },
+]
+
+/**
+ * CST chunks whose trigger matches the user's own symptom text (not band labels).
+ * Most specific first; `max` caps how many (photo requests are near the token cap).
+ */
+export function cstNotesFor(symptomText: string, max = CST_CHUNKS.length): string {
+  const hits = CST_CHUNKS.filter((c) => c.trigger.test(symptomText)).slice(0, max).map((c) => c.text)
+  return hits.length ? CST_HEADER + hits.join("") + "\n" : ""
 }

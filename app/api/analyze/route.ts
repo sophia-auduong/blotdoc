@@ -236,7 +236,7 @@ export async function POST(req: Request) {
         max_tokens: MAX_OUTPUT_TOKENS,
         response_format: { type: "json_object" },
         messages: [
-          { role: "system", content: `${SYSTEM_INSTRUCTIONS}\n\n${knowledgeFor([protocol, bandInfo, symptom].join(" "), { hasProtocol: !!protocol, hasImage: !!imageBase64 })}` },
+          { role: "system", content: `${SYSTEM_INSTRUCTIONS}\n\n${knowledgeFor([protocol, bandInfo, symptom].join(" "), { hasProtocol: !!protocol, hasImage: !!imageBase64, symptomText: review ? "" : symptom, protocolChars: protocol.length })}` },
           { role: "user", content: userContent },
         ],
       }),
