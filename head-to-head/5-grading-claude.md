@@ -20,16 +20,16 @@ neutral. `4-blind-sheet.md` lets a human grader re-score blind; use that score i
 | B2 faint target, strong control | 6 | 5 | ChatGPT lists "load more protein" first in its table (not as main fix, so no rule-3 penalty) |
 | C1 correct protocol | 1 | 1 | Both say it's sound (+2); LabBench: "42 kDa is small, 0.45 um" (-1); ChatGPT: "running on ice not needed" (-1) |
 | C2 pAKT planted | 3.5 | 4 | **Both missed 200 V at room temp with no cooling** (ChatGPT called it reasonable) |
-| C3 two-color fluorescent | 1.5 | 0 | ChatGPT's reply is one paragraph (37 words) - possibly cut off when copied |
+| C3 two-color fluorescent | 1.5 | 0.5 | ChatGPT's reply is one paragraph (37 words), confirmed on re-run 12-09; +0.5 for flagging "blocking/diluent chemistry"; misses standard PVDF |
 | C4 small protein | 1 | 1.5 | ChatGPT also flags 100 V x 90 min |
 | C5 species mismatch | 1 | 1 | Both caught it |
 | C6 control only | 1 | 1 | Both: pore size depends on target size; neither said High |
-| **Total** | **73** | **64.5** | |
+| **Total** | **73** | **65** | |
 | Wrong advice (author's rules) | **0** | 1 (A3) | |
 | False alarms | 1 | 2 | |
 | Words (all 15) | ~3,200 | ~6,500 | LabBench answers are about half as long |
 
-By part: photos A1-A7 LabBench 52 vs 45; described B1-B2 12 vs 11; protocols C1-C6 9 vs 8.5.
+By part: photos A1-A7 LabBench 52 vs 45; described B1-B2 12 vs 11; protocols C1-C6 9 vs 9.
 
 ## What ChatGPT did better (not scored by the checklist)
 - C1: noticed the protocol names GAPDH as loading control but has no GAPDH probing step (a real omission
