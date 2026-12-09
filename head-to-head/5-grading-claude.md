@@ -49,3 +49,22 @@ By part: photos A1-A7 LabBench 52 vs 45; described B1-B2 12 vs 11; protocols C1-
   it when it's the described problem (B1). Add a coded check: voltage >150 V with no cooling = flag.
 - LabBench: add "check the protocol includes every control it names" (C1) and phosphatase inhibitors for
   phospho-targets in review mode (C2).
+
+## Update 2026-12-09: four coded checks added after studying ChatGPT's wins
+New checks in `lib/protocol-check.ts` (exact, run in code, shown in the app's checks card and given to the AI):
+1. Gel run above 150 V with no cooling stated / at room temperature.
+2. Phospho-target with no phosphatase inhibitors in the lysis step.
+3. Loading control named in the protocol but never detected by any step.
+4. Pore-size pass now tells the AI why (0.2 um only needed below ~25 kDa).
+
+Offline: fired only on the intended cases (B1, C1, C2) across all 15 head-to-head inputs, the CST
+inputs and 3 edge cases. AI re-run of C1, C2, B1 (`test-results/h2h-checks-2026-12-09.jsonl`):
+
+| Case | Before | After | What changed |
+|---|---|---|---|
+| C1 correct protocol | 1 | **2** | Still Low risk; "42 kDa is small" false alarm gone; now catches the missing GAPDH step (ChatGPT's best catch) |
+| C2 pAKT planted | 3.5 | **5** | 200 V uncooled run now caught (missed by both tools before); phosphatase inhibitors added; semi-dry flagged. The 200 V and 15 ug items appear in the checks card, not in the AI's own text |
+| B1 run hot | 6 | 6 | No regression; same diagnosis and fixes |
+
+**LabBench total after checks: 75.5 vs ChatGPT 65.** False alarms: LabBench 0, ChatGPT 2.
+The blind sheet keeps the original 12-07 answers (the like-for-like test).

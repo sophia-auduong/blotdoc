@@ -4,6 +4,7 @@ Usage (from the labbench-copilot folder):
   python3 -I test-results/run_suite.py cst  <out.jsonl> [--dry-run]
   python3 -I test-results/run_suite.py h2h  <out.jsonl> [--dry-run]
   python3 -I test-results/run_suite.py both <out.jsonl> [--dry-run]
+  add --only=C1,C2,B1 to run just those cases
 
 cst  = CST before/after set (test-images/cst-answer-key.md), 11 cases
 h2h  = LabBench's side of the head-to-head (head-to-head/1-how-to-run-and-prompts.md), 15 cases
@@ -117,6 +118,9 @@ def main():
     suite, out_path = sys.argv[1], sys.argv[2]
     dry = "--dry-run" in sys.argv
     cases = SUITES[suite]
+    only = next((a.split("=", 1)[1].split(",") for a in sys.argv if a.startswith("--only=")), None)
+    if only:  # e.g. --only=C1,C2,B1 (matches the start of the case name)
+        cases = [c for c in cases if any(c[0].startswith(o) for o in only)]
     errors = 0  # consecutive failed calls
     with open(out_path, "w") as out:
         for i, (name, case) in enumerate(cases):

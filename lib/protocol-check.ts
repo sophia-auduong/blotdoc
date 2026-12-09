@@ -31,6 +31,10 @@ export interface ParsedProtocol {
   poreUm?: number
   blockLine?: string
   phosphoTarget?: boolean
+  runVolts?: number // electrophoresis (not transfer) voltage
+  runCooled?: boolean // true = cooling stated, false = stated as uncooled / room temp, undefined = not said
+  lysisLine?: string
+  unprobedControl?: string // loading control named in the protocol but never detected by any step
   primaries: ParsedAntibody[]
   secondaries: ParsedAntibody[]
 }
@@ -96,6 +100,29 @@ export function parseProtocol(protocol: string, context = ""): ParsedProtocol {
   if (pore) out.poreUm = Number(`0.${pore[1]}`)
 
   out.blockLine = lines.find((l) => /\bblock/i.test(l))
+
+  // Gel run: voltage and cooling, from run lines that aren't transfer lines.
+  const protoLines = protocol.split(/\n/).map((l) => l.trim()).filter(Boolean)
+  for (const l of protoLines) {
+    if (/transfer|blot(?!ting)\b/i.test(l) || !/\brun\b|sds-?page|electrophor|\bgel\b/i.test(l)) continue
+    const v = l.match(/(\d{2,3})\s*v\b/i)
+    if (!v) continue
+    out.runVolts = Number(v[1])
+    if (/\bno (?:cooling|ice)|without (?:cooling|ice)|room temp|\bRT\b/i.test(l)) out.runCooled = false
+    else if (/\bice\b|\bcold\b|\bcool|chill|\b4\s*°?\s*c\b/i.test(l)) out.runCooled = true
+    break
+  }
+
+  out.lysisLine = protoLines.find((l) => /\blys(?:e|is|ate)|\bripa\b|\bnp-?40\b/i.test(l))
+
+  // Loading control named in the protocol itself but never detected by any step.
+  const ctrlNames = [...new Set((protocol.match(new RegExp(CONTROL_NAME_RE.source, "gi")) || []).map((s) => s.toLowerCase()))]
+    .filter((n) => !/total protein|^h3$|^tbp$/i.test(n))
+  for (const n of ctrlNames) {
+    const name = n.replace(/[-]/g, "[- ]?")
+    const probed = new RegExp(`anti[- ]?(?:beta[- ]?|β[- ]?|alpha[- ]?|α[- ]?)?${name}|${name}[^\\n]{0,40}(?:\\b1\\s*:|antibod|primary|probe|detect|\\bab\\b)|(?:probe|re-?probe|strip|detect)[^\\n]{0,40}${name}`, "i")
+    if (!protoLines.some((l) => probed.test(l))) { out.unprobedControl = n.toUpperCase() === "GAPDH" ? "GAPDH" : n; break }
+  }
   out.phosphoTarget = /\bphospho|\bp-[A-Z0-9]|\bp[A-Z][A-Za-z0-9]+\s*\((?:ser|thr|tyr)/.test(text)
 
   for (const line of lines) {
@@ -242,7 +269,7 @@ export function runChecks(p: ParsedProtocol, datasheet?: DatasheetInfo | null): 
       ? { id: "pore", label: "Membrane pore size", status: "warn", source: "Abcam, Bio-Rad",
           message: `0.45 µm pores for a ${p.targetKda} kDa target: small proteins can pass through the membrane. Use 0.2 µm (or 0.22 µm PVDF).` }
       : { id: "pore", label: "Membrane pore size", status: "ok", source: "Abcam, Bio-Rad",
-          message: `${p.poreUm} µm pores suit a ${p.targetKda} kDa target.` })
+          message: `${p.poreUm} µm pores suit a ${p.targetKda} kDa target${p.poreUm >= 0.45 ? " (0.2 µm is only needed below ~25 kDa)" : ""}.` })
   }
   if (p.detection === "fluorescent" && p.membrane === "pvdf" && !p.lowFluorescenceMembrane)
     items.push({ id: "lf-pvdf", label: "Membrane for fluorescence", status: "warn", source: "LI-COR, Bio-Rad",
@@ -260,7 +287,22 @@ export function runChecks(p: ParsedProtocol, datasheet?: DatasheetInfo | null): 
         message: "Milk with a phospho-specific target: milk contains phosphoproteins (casein) that can mask signal. Use 5% BSA." })
   }
 
-  // 6. Protein load vs sourced ranges
+  // 6. Gel run temperature
+  if (p.runVolts !== undefined && p.runVolts > 150 && p.runCooled !== true)
+    items.push({ id: "run-heat", label: "Gel run temperature", status: "warn", source: "Bio-Rad, LabBench expert notes",
+      message: `Running at ${p.runVolts} V ${p.runCooled === false ? "at room temperature with no cooling" : "with no cooling stated"} can overheat the gel and give curved (smiling) or distorted bands. Lower to ~100-150 V, or cool the tank (ice pack, cold room, pre-chilled buffer), unless your gel system is rated for fast runs.` })
+
+  // 7. Phospho target without phosphatase inhibitors
+  if (p.phosphoTarget && p.lysisLine && !/phosphatase|phosstop|orthovanadate|na3vo4|\bnaf\b|sodium fluoride|glycerophosphate|\bhalt\b/i.test(p.lysisLine))
+    items.push({ id: "phosphatase", label: "Phosphatase inhibitors", status: "warn", source: "CST, Abcam",
+      message: "Phospho-target, but the lysis step names no phosphatase inhibitors. Phosphorylation can be lost during lysis: add fresh phosphatase (and protease) inhibitors and keep lysates on ice." })
+
+  // 8. Loading control named but never detected
+  if (p.unprobedControl)
+    items.push({ id: "control-probed", label: "Loading control step", status: "warn", source: "General lab practice",
+      message: `The protocol names ${p.unprobedControl} as the loading control, but no step detects it (no antibody, probe or re-probe for it). Add that step, or use a total-protein stain for normalization.` })
+
+  // 9. Protein load vs sourced ranges
   if (p.loadUg !== undefined) {
     const small = p.targetKda !== undefined && p.targetKda < 25
     if (p.loadUg < 20)
@@ -280,7 +322,8 @@ export function runChecks(p: ParsedProtocol, datasheet?: DatasheetInfo | null): 
 /** Compact summary of the checks for the AI prompt. */
 export function checksForPrompt(items: CheckItem[]): string {
   const relevant = items.filter((i) => i.status !== "ok")
-  const passed = [...new Set(items.filter((i) => i.status === "ok").map((i) => i.label))]
+  // Pore size gets its reason, because the AI otherwise second-guesses 0.45 µm for mid-size targets.
+  const passed = [...new Set(items.filter((i) => i.status === "ok").map((i) => (i.id === "pore" ? `${i.label} (${i.message.replace(/\.$/, "")})` : i.label)))]
   const okLine = passed.length
     ? `Verified OK by these checks (correct - do NOT flag them as problems): ${passed.join("; ")}.`
     : ""
