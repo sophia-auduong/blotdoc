@@ -78,24 +78,45 @@ export function Workbench() {
 
   return (
     <div className="min-h-screen">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-7xl items-center gap-3 px-6 py-4">
-          <div className="flex size-9 items-center justify-center rounded-lg bg-indigo-600 text-white">
+      <header className="sticky top-0 z-20 border-b border-slate-200/70 bg-white/85 backdrop-blur">
+        <div className="mx-auto flex max-w-7xl items-center gap-2.5 px-6 py-3.5">
+          <div className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-700 text-white shadow-sm">
             <FlaskConical className="size-5" />
           </div>
-          <div>
-            <h1 className="text-lg font-semibold leading-tight">BlotDoc</h1>
-            <p className="text-xs text-slate-500">Western blot troubleshooting &amp; protocol review</p>
-          </div>
-          <Link href="/results" className="ml-auto text-sm font-medium text-indigo-700 hover:underline">
-            Test results
-          </Link>
+          <h1 className="text-xl font-bold tracking-tight">
+            Blot<span className="text-indigo-600">Doc</span>
+          </h1>
+          <nav className="ml-auto flex items-center gap-2">
+            <Link
+              href="/results"
+              className="rounded-full border border-slate-200 px-4 py-1.5 text-sm font-semibold text-slate-700 transition hover:border-indigo-400 hover:text-indigo-700"
+            >
+              How we tested it
+            </Link>
+          </nav>
         </div>
       </header>
 
+      {!showResults && (
+        <div className="bg-gradient-to-b from-indigo-50/70 to-white">
+          <div className="mx-auto max-w-3xl px-6 pb-2 pt-12 text-center sm:pt-16">
+            <p className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-semibold text-indigo-700 shadow-sm ring-1 ring-indigo-100">
+              For Western blots · free to try
+            </p>
+            <h2 className="text-4xl font-semibold leading-[1.1] tracking-[-0.02em] text-slate-900 sm:text-5xl">
+              Bad blot? Get a <span className="stain-text">second opinion</span> in seconds
+            </h2>
+            <p className="mx-auto mt-4 max-w-xl text-lg leading-relaxed text-slate-600">
+              Upload a blot photo or paste your protocol. BlotDoc names the most likely cause, gives you a short fix
+              checklist and rewrites the step that went wrong.
+            </p>
+          </div>
+        </div>
+      )}
+
       <main
-        className={`mx-auto grid grid-cols-1 gap-6 px-6 py-6 ${
-          showResults ? "max-w-7xl lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]" : "max-w-2xl"
+        className={`mx-auto grid grid-cols-1 gap-6 px-6 ${
+          showResults ? "max-w-7xl py-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]" : "max-w-2xl pb-16 pt-8"
         }`}
       >
         <div>
@@ -115,16 +136,16 @@ export function Workbench() {
         </div>
 
         {showResults && (
-        <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
-          <nav className="flex gap-1 border-b border-slate-200 px-3 pt-3">
+        <section className="h-fit rounded-3xl border border-slate-200/80 bg-white shadow-[0_8px_30px_rgba(23,41,109,0.06)]">
+          <nav className="flex gap-1 overflow-x-auto border-b border-slate-100 px-4 py-3">
             {tabs.map((t) => (
               <button
                 key={t.id}
                 onClick={() => setTab(t.id)}
-                className={`flex items-center gap-2 rounded-t-md border-b-2 px-4 py-2 text-sm font-medium transition ${
+                className={`flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition ${
                   tab === t.id
-                    ? "border-indigo-600 text-indigo-700"
-                    : "border-transparent text-slate-500 hover:text-slate-800"
+                    ? "bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200"
+                    : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"
                 }`}
               >
                 {t.icon}
@@ -132,7 +153,7 @@ export function Workbench() {
               </button>
             ))}
           </nav>
-          <div className="p-5">
+          <div className="p-6">
             {loading && analysis === MOCK_ANALYSIS ? (
               <div className="flex items-center justify-center gap-2 py-20 text-sm text-slate-500">
                 <Loader2 className="size-4 animate-spin" />

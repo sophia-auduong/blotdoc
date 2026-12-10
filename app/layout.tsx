@@ -1,5 +1,8 @@
 import type { Metadata } from "next"
+import { Source_Sans_3 } from "next/font/google"
 import "./globals.css"
+
+const sans = Source_Sans_3({ subsets: ["latin"], variable: "--font-source-sans", display: "swap" })
 
 export const metadata: Metadata = {
   title: "BlotDoc",
@@ -8,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className={sans.variable}>
       <body>{children}</body>
     </html>
   )

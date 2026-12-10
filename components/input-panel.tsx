@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { ChevronLeft, ChevronRight, ClipboardCheck, FileUp, ImagePlus, Lightbulb, Loader2, Microscope, X } from "lucide-react"
+import { ChevronDown, ChevronLeft, ChevronRight, ClipboardCheck, FileUp, ImagePlus, Loader2, Microscope, X } from "lucide-react"
 import { MAX_CONTEXT_CHARS, protocolLimit, type ImageSource, type Mode, type QuickContext } from "@/lib/types"
 
 const EXAMPLE = `Protocol:
@@ -44,7 +44,7 @@ interface Props {
 }
 
 const inputCls =
-  "w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+  "w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 outline-none placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"
 
 // One-tap descriptions of what the blot LOOKS like (never causes). In testing, a short
 // description raised diagnosis accuracy from 2 of 7 blots (image only) to 7 of 7.
@@ -121,251 +121,256 @@ export function InputPanel(props: Props) {
   // so a photo needs at least a symptom button or a few words.
   const needSymptom = hasImage && !context.symptom.trim()
 
-  return (
-    <section className="space-y-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-      {/* Mode toggle */}
-      <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1 text-sm font-medium">
-        {(
-          [
-            ["troubleshoot", "Troubleshoot blot image", Microscope],
-            ["review", "Review protocol", ClipboardCheck],
-          ] as const
-        ).map(([value, label, Icon]) => (
-          <button
-            key={value}
-            onClick={() => onMode(value)}
-            className={`flex items-center justify-center gap-1.5 rounded-md px-2 py-2 text-xs transition sm:text-sm ${
-              mode === value
-                ? "bg-indigo-500 text-white shadow-md ring-1 ring-indigo-600"
-                : "text-slate-500 hover:bg-white/70 hover:text-indigo-700"
-            }`}
-            aria-pressed={mode === value}
-          >
-            <Icon className="size-4 shrink-0" />
-            {label}
-          </button>
-        ))}
-      </div>
-      <p className="-mt-2 text-center text-sm text-slate-600">
-        {review
-          ? "Want a second opinion on your protocol? We'll give you some suggestions."
-          : "Don't know what happened with your Western blot? Let's find out."}
-      </p>
+  const bandField = (
+    <label className="block">
+      <span className="mb-1 block text-sm font-medium text-slate-800">
+        {review ? "Target & loading control" : "Which band is which?"}
+        <span className="font-normal text-slate-400"> (target name optional)</span>
+      </span>
+      <input
+        maxLength={MAX_CONTEXT_CHARS}
+        value={context.bandInfo}
+        onChange={(e) => set({ bandInfo: e.target.value })}
+        placeholder={
+          review
+            ? "e.g. target ~60 kDa; vinculin loading control ~124 kDa"
+            : "e.g. Top = vinculin loading control ~124 kDa; lower = target ~45 kDa (no name needed)"
+        }
+        className={inputCls}
+      />
+    </label>
+  )
 
-      {/* Image (troubleshoot only: a protocol under review usually has no blot yet) */}
-      {!review && (
-      <>
-      <div>
-        <h2 className="text-sm font-semibold text-slate-800">1. Blot / gel image</h2>
-        <p className="text-xs text-slate-500">PNG or JPG. Large photos are resized before upload.</p>
-      </div>
-
-      {preview ? (
-        <div className="relative overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={preview} alt="Uploaded blot" className="mx-auto max-h-72 object-contain" />
-          <div className="flex items-center justify-between border-t border-slate-200 bg-white px-3 py-2 text-xs text-slate-600">
-            <span className="truncate">{file?.name}</span>
-            <button onClick={() => onFile(null)} className="flex items-center gap-1 text-slate-500 hover:text-red-600">
-              <X className="size-3.5" /> Remove
+  const protocolField = (
+    <div>
+      <div className="mb-1 flex items-end justify-between gap-2">
+        <span className="text-sm font-medium text-slate-800">
+          {review ? "Your protocol" : "Protocol"}
+          <span className="font-normal text-slate-400"> · paste it, or drop a .txt, .docx or .pdf</span>
+        </span>
+        <div className="flex shrink-0 items-center gap-3">
+          {!review && (
+            <button
+              onClick={() => {
+                onProtocol(EXAMPLE)
+                onContext(EXAMPLE_CONTEXT)
+              }}
+              className="text-xs font-medium text-indigo-600 hover:underline"
+            >
+              Load example
             </button>
-          </div>
+          )}
+          <button
+            onClick={() => protocolFileRef.current?.click()}
+            className="flex items-center gap-1 rounded-full border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:border-indigo-400 hover:text-indigo-700"
+          >
+            <FileUp className="size-3.5" /> Upload file
+          </button>
         </div>
-      ) : (
-        <button
-          type="button"
-          onClick={() => imageRef.current?.click()}
-          onDragOver={(e) => {
+      </div>
+      <input
+        ref={protocolFileRef}
+        type="file"
+        accept={PROTOCOL_FILE_TYPES}
+        className="hidden"
+        onChange={(e) => {
+          loadProtocolFile(e.target.files?.[0])
+          e.target.value = ""
+        }}
+      />
+      <div
+        className="relative"
+        onDragOver={(e) => {
+          if (e.dataTransfer.types.includes("Files")) {
             e.preventDefault()
-            setDragging(true)
+            setProtocolDragging(true)
+          }
+        }}
+        onDragLeave={() => setProtocolDragging(false)}
+        onDrop={(e) => {
+          if (!e.dataTransfer.files.length) return
+          e.preventDefault()
+          setProtocolDragging(false)
+          loadProtocolFile(e.dataTransfer.files[0])
+        }}
+      >
+        <textarea
+          value={protocol}
+          onChange={(e) => {
+            onProtocol(e.target.value)
+            if (!e.target.value) setProtocolFile(null)
           }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={(e) => {
-            e.preventDefault()
-            setDragging(false)
-            acceptImage(e.dataTransfer.files[0])
-          }}
-          className={`flex h-44 w-full flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed text-sm transition ${
-            dragging
-              ? "border-indigo-500 bg-indigo-50 text-indigo-700"
-              : "border-slate-300 bg-slate-50 text-slate-500 hover:border-indigo-400 hover:bg-indigo-50/50"
+          rows={review ? 12 : 7}
+          placeholder={"Paste your protocol steps, e.g.\n- Blocked 30 min in 1% milk\n- Primary 1:200 overnight 4 C…"}
+          className={`w-full resize-y rounded-xl border bg-white p-3 font-mono text-xs leading-relaxed text-slate-800 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100 ${
+            protocolDragging ? "border-2 border-dashed border-indigo-500 bg-indigo-50" : "border-slate-200"
           }`}
-        >
-          <ImagePlus className="size-6" />
-          <span>
-            <span className="font-medium text-indigo-600">Click to upload</span> or drag a blot photo here
-          </span>
-        </button>
-      )}
-      <input ref={imageRef} type="file" accept="image/*" className="hidden" onChange={(e) => acceptImage(e.target.files?.[0])} />
-      <p className="-mt-2 flex items-start gap-1.5 text-xs text-slate-500">
-        <Lightbulb className="mt-0.5 size-3.5 shrink-0 text-amber-500" />
-        For best results, upload the original image file from your imager rather than a photo of the screen.
-      </p>
-      </>
-      )}
-
-      {/* Quick context */}
-      <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/60 p-4">
-        <div>
-          <h2 className="text-sm font-semibold text-slate-800">{review ? "1" : "2"}. Quick context</h2>
-          <p className="text-xs text-slate-500">
-            {hasImage
-              ? "With a photo, pick at least one “What looks wrong?” option. Everything else is optional."
-              : "Optional, but a few words here greatly improve accuracy."}
-          </p>
-        </div>
-        <label className="block">
-          <span className="mb-1 block text-xs font-medium text-slate-700">
-            {review ? "Target & loading control" : "Which band is which?"}
-            <span className="font-normal text-slate-400"> (target name optional)</span>
-          </span>
-          <input
-            maxLength={MAX_CONTEXT_CHARS}
-            value={context.bandInfo}
-            onChange={(e) => set({ bandInfo: e.target.value })}
-            placeholder={
-              review
-                ? "e.g. target ~60 kDa; vinculin loading control ~124 kDa"
-                : "e.g. Top = vinculin loading control ~124 kDa; lower = target ~45 kDa (no name needed)"
-            }
-            className={inputCls}
-          />
-        </label>
-        {!review && (
-          <>
-            <div role="group" aria-labelledby="symptom-label">
-              <span id="symptom-label" className="mb-1 block text-xs font-medium text-slate-700">
-                What looks wrong?{" "}
-                <span className={needSymptom ? "font-medium text-amber-700" : "font-normal text-slate-400"}>
-                  {hasImage ? "(required with a photo - tap all that apply)" : "(tap all that apply)"}
-                </span>
+        />
+        {(protocolDragging || extracting) && (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-xl bg-indigo-50/90 text-sm font-medium text-indigo-700">
+            {extracting ? (
+              <span className="flex items-center gap-2">
+                <Loader2 className="size-4 animate-spin" /> Reading file…
               </span>
-              <SymptomCarousel
-                selected={symptomParts(context.symptom)}
-                onToggle={(sym) => set({ symptom: toggleSymptom(context.symptom, sym) })}
-              />
-              <input
-                maxLength={MAX_CONTEXT_CHARS}
-                value={context.symptom}
-                onChange={(e) => set({ symptom: e.target.value })}
-                placeholder="…or describe it, e.g. some lanes much fainter than others"
-                aria-label="Describe what looks wrong"
-                className={inputCls}
-              />
-            </div>
-            <label className="block">
-              <span className="mb-1 block text-xs font-medium text-slate-700">Image source</span>
-              <select
-                value={context.imageSource}
-                onChange={(e) => set({ imageSource: e.target.value as ImageSource })}
-                className={inputCls}
-              >
-                {SOURCES.map((s) => (
-                  <option key={s.value} value={s.value}>
-                    {s.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </>
+            ) : (
+              "Drop protocol file to load it"
+            )}
+          </div>
         )}
       </div>
-
-      {/* Protocol */}
-      <div>
-        <div className="mb-1 flex items-end justify-between gap-2">
-          <div>
-            <h2 className="text-sm font-semibold text-slate-800">{review ? "2. Protocol" : "3. Protocol (optional)"}</h2>
-            <p className="text-xs text-slate-500">
-              {review ? "Required. Paste it, or drop a .txt, .docx or .pdf file." : "Paste it, or drop a .txt, .docx or .pdf file."}
-            </p>
-          </div>
-          <div className="flex shrink-0 items-center gap-3">
-            {!review && (
-              <button
-                onClick={() => {
-                  onProtocol(EXAMPLE)
-                  onContext(EXAMPLE_CONTEXT)
-                }}
-                className="text-xs font-medium text-indigo-600 hover:underline"
-              >
-                Load example
-              </button>
-            )}
-            <button
-              onClick={() => protocolFileRef.current?.click()}
-              className="flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-            >
-              <FileUp className="size-3.5" /> Upload file
-            </button>
-          </div>
-        </div>
-        <input
-          ref={protocolFileRef}
-          type="file"
-          accept={PROTOCOL_FILE_TYPES}
-          className="hidden"
-          onChange={(e) => {
-            loadProtocolFile(e.target.files?.[0])
-            e.target.value = ""
-          }}
-        />
-        <div
-          className="relative"
-          onDragOver={(e) => {
-            if (e.dataTransfer.types.includes("Files")) {
-              e.preventDefault()
-              setProtocolDragging(true)
-            }
-          }}
-          onDragLeave={() => setProtocolDragging(false)}
-          onDrop={(e) => {
-            if (!e.dataTransfer.files.length) return
-            e.preventDefault()
-            setProtocolDragging(false)
-            loadProtocolFile(e.dataTransfer.files[0])
-          }}
-        >
-          <textarea
-            value={protocol}
-            onChange={(e) => {
-              onProtocol(e.target.value)
-              if (!e.target.value) setProtocolFile(null)
-            }}
-            rows={review ? 14 : 10}
-            placeholder={"Paste your protocol steps, or drag a protocol file here.\ne.g.\n- Blocked 30 min in 1% milk\n- Primary 1:200 overnight 4 C…"}
-            className={`w-full resize-y rounded-lg border bg-white p-3 font-mono text-xs leading-relaxed text-slate-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 ${
-              protocolDragging ? "border-2 border-dashed border-indigo-500 bg-indigo-50" : "border-slate-300"
-            }`}
-          />
-          {(protocolDragging || extracting) && (
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-lg bg-indigo-50/90 text-sm font-medium text-indigo-700">
-              {extracting ? (
-                <span className="flex items-center gap-2">
-                  <Loader2 className="size-4 animate-spin" /> Reading file…
-                </span>
-              ) : (
-                "Drop protocol file to load it"
-              )}
-            </div>
-          )}
-        </div>
-        <div className="mt-1 flex justify-between gap-2 text-xs">
-          <span className="text-slate-500">{protocolFile && `Loaded from ${protocolFile}. Check the text before analyzing.`}</span>
+      <div className="mt-1 flex justify-between gap-2 text-xs">
+        <span className="text-slate-500">{protocolFile && `Loaded from ${protocolFile}. Check the text before analyzing.`}</span>
+        {(protocol.length > 0 || tooLong) && (
           <span className={tooLong ? "text-amber-700" : "text-slate-400"}>
             {protocol.length.toLocaleString()} / {limit.toLocaleString()} chars{hasImage ? " (with image)" : ""}
           </span>
-        </div>
-        {tooLong && (
-          <p className="mt-1 text-xs text-amber-700">
-            {hasImage
-              ? `With an image attached, the protocol can be up to ${limit.toLocaleString()} characters (about 20 lines). Keep only the key steps (load, run, transfer, blocking, antibodies, washes, detection) or remove the image.`
-              : `Protocols can be up to ${limit.toLocaleString()} characters (about 1½ pages). Remove sections that aren't part of the Western blot workflow.`}
-          </p>
         )}
-        {protocolError && <p className="mt-1 text-xs text-red-700">{protocolError}</p>}
       </div>
+      {tooLong && (
+        <p className="mt-1 text-xs text-amber-700">
+          {hasImage
+            ? `With an image attached, the protocol can be up to ${limit.toLocaleString()} characters (about 20 lines). Keep only the key steps (load, run, transfer, blocking, antibodies, washes, detection) or remove the image.`
+            : `Protocols can be up to ${limit.toLocaleString()} characters (about 1½ pages). Remove sections that aren't part of the Western blot workflow.`}
+        </p>
+      )}
+      {protocolError && <p className="mt-1 text-xs text-red-700">{protocolError}</p>}
+    </div>
+  )
+
+  return (
+    <section className="space-y-6 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_8px_30px_rgba(23,41,109,0.06)] sm:p-7">
+      {/* Mode toggle */}
+      <div>
+        <div className="grid grid-cols-2 gap-1 rounded-full bg-slate-100 p-1 text-sm font-semibold">
+          {(
+            [
+              ["troubleshoot", "Troubleshoot blot image", Microscope],
+              ["review", "Review protocol", ClipboardCheck],
+            ] as const
+          ).map(([value, label, Icon]) => (
+            <button
+              key={value}
+              onClick={() => onMode(value)}
+              aria-pressed={mode === value}
+              className={`flex items-center justify-center gap-1.5 rounded-full px-3 py-2.5 text-xs transition sm:text-sm ${
+                mode === value
+                  ? "bg-indigo-500 text-white shadow-md ring-1 ring-indigo-600"
+                  : "text-slate-500 hover:bg-white/70 hover:text-indigo-700"
+              }`}
+            >
+              <Icon className="size-4 shrink-0" />
+              {label}
+            </button>
+          ))}
+        </div>
+        <p className="mt-3 text-center text-[15px] text-slate-600">
+          {review
+            ? "Want a second opinion on your protocol? We'll give you some suggestions."
+            : "Don't know what happened with your Western blot? Let's find out."}
+        </p>
+      </div>
+
+      {!review ? (
+        <>
+          {/* Image */}
+          {preview ? (
+            <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-50">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={preview} alt="Uploaded blot" className="mx-auto max-h-72 object-contain" />
+              <div className="flex items-center justify-between border-t border-slate-200 bg-white px-4 py-2 text-xs text-slate-600">
+                <span className="truncate">{file?.name}</span>
+                <button onClick={() => onFile(null)} className="flex items-center gap-1 text-slate-500 hover:text-red-600">
+                  <X className="size-3.5" /> Remove
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => imageRef.current?.click()}
+              onDragOver={(e) => {
+                e.preventDefault()
+                setDragging(true)
+              }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={(e) => {
+                e.preventDefault()
+                setDragging(false)
+                acceptImage(e.dataTransfer.files[0])
+              }}
+              className={`flex h-48 w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed text-[15px] transition ${
+                dragging
+                  ? "border-indigo-500 bg-indigo-50 text-indigo-700"
+                  : "border-indigo-200 bg-indigo-50/40 text-slate-600 hover:border-indigo-400 hover:bg-indigo-50"
+              }`}
+            >
+              <span className="flex size-11 items-center justify-center rounded-full bg-white text-indigo-600 shadow-sm">
+                <ImagePlus className="size-5" />
+              </span>
+              <span>
+                <span className="font-semibold text-indigo-700">Upload your blot</span> or drag it here
+              </span>
+              <span className="text-xs text-slate-400">PNG or JPG · the original imager file works best</span>
+            </button>
+          )}
+          <input ref={imageRef} type="file" accept="image/*" className="hidden" onChange={(e) => acceptImage(e.target.files?.[0])} />
+
+          {/* Symptoms */}
+          <div role="group" aria-labelledby="symptom-label">
+            <span id="symptom-label" className="mb-1 block text-sm font-medium text-slate-800">
+              What looks wrong?{" "}
+              <span className={needSymptom ? "font-medium text-amber-700" : "font-normal text-slate-400"}>
+                {hasImage ? "(pick at least one with a photo)" : "(tap all that apply)"}
+              </span>
+            </span>
+            <SymptomCarousel
+              selected={symptomParts(context.symptom)}
+              onToggle={(sym) => set({ symptom: toggleSymptom(context.symptom, sym) })}
+            />
+            <input
+              maxLength={MAX_CONTEXT_CHARS}
+              value={context.symptom}
+              onChange={(e) => set({ symptom: e.target.value })}
+              placeholder="…or describe it in your own words"
+              aria-label="Describe what looks wrong"
+              className={inputCls}
+            />
+          </div>
+
+          {/* Optional details */}
+          <details className="group rounded-2xl border border-slate-200 open:bg-slate-50/50">
+            <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm [&::-webkit-details-marker]:hidden">
+              <span className="font-semibold text-slate-800">Add details for a sharper diagnosis</span>
+              <span className="text-slate-400">· optional</span>
+              <ChevronDown className="ml-auto size-4 text-slate-400 transition group-open:rotate-180" aria-hidden />
+            </summary>
+            <div className="space-y-4 border-t border-slate-200 px-4 pb-4 pt-3">
+              <p className="text-xs text-slate-500">Band labels and your protocol are the two details that improve answers most.</p>
+              {bandField}
+              <label className="block">
+                <span className="mb-1 block text-sm font-medium text-slate-800">Image source</span>
+                <select
+                  value={context.imageSource}
+                  onChange={(e) => set({ imageSource: e.target.value as ImageSource })}
+                  className={inputCls}
+                >
+                  {SOURCES.map((s) => (
+                    <option key={s.value} value={s.value}>
+                      {s.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {protocolField}
+            </div>
+          </details>
+        </>
+      ) : (
+        <>
+          {protocolField}
+          {bandField}
+        </>
+      )}
 
       {needSymptom && (
         <p className="text-xs text-amber-700">
@@ -374,12 +379,12 @@ export function InputPanel(props: Props) {
         </p>
       )}
 
-      {error && <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      {error && <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
       <button
         onClick={onAnalyze}
         disabled={loading || extracting || !hasInput || tooLong || needSymptom}
-        className="flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+        className="flex w-full items-center justify-center gap-2 rounded-full bg-indigo-600 px-5 py-3 text-[15px] font-semibold text-white shadow-md shadow-indigo-600/20 transition hover:-translate-y-px hover:bg-indigo-700 disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none"
       >
         {loading ? (
           <Loader2 className="size-4 animate-spin" />
@@ -388,7 +393,7 @@ export function InputPanel(props: Props) {
         ) : (
           <Microscope className="size-4" />
         )}
-        {loading ? (review ? "Reviewing…" : "Analyzing…") : review ? "Review Protocol" : "Analyze Failure"}
+        {loading ? (review ? "Reviewing…" : "Analyzing…") : review ? "Review my protocol" : "Find the problem"}
       </button>
       <p className="text-center text-[11px] leading-snug text-slate-400">
         Your image and text are sent to Groq, a third-party AI service, to produce the analysis. BlotDoc doesn&apos;t

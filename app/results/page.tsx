@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 
 function Stat({ value, label, sub }: { value: string; label: string; sub: string }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-5">
+    <div className="rounded-2xl border border-slate-200 bg-white p-5">
       <div className="text-3xl font-semibold tracking-tight text-indigo-700">{value}</div>
       <div className="mt-1 text-sm font-medium text-slate-900">{label}</div>
       <div className="mt-1 text-xs text-slate-500">{sub}</div>
@@ -74,10 +74,10 @@ export default function ResultsPage() {
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-6 py-4">
           <div>
-            <div className="text-lg font-semibold leading-tight">BlotDoc · Results</div>
+            <div className="text-xl font-bold tracking-tight">Blot<span className="text-indigo-600">Doc</span> <span className="font-semibold text-slate-400">· Results</span></div>
             <p className="text-xs text-slate-500">How it was tested, and what changed</p>
           </div>
-          <Link href="/" className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">
+          <Link href="/" className="rounded-full bg-indigo-600 px-5 py-2 text-sm font-semibold text-white shadow-md shadow-indigo-600/20 hover:bg-indigo-700">
             Try the app
           </Link>
         </div>
@@ -163,7 +163,7 @@ export default function ResultsPage() {
             mistakes, one correct, one with only a control). ChatGPT (5.6 Instant, temporary chat) got the same
             photos and text. Both were scored with a checklist written <i>before</i> either set of answers existed.
           </p>
-          <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
+          <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5">
             <div className="text-sm font-medium">Total score (higher is better)</div>
             <Bar label="BlotDoc" value={75.5} max={80} tone="brand" />
             <Bar label="ChatGPT" value={65} max={80} tone="muted" />
