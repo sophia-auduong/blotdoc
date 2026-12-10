@@ -104,7 +104,7 @@ export function Workbench() {
               For Western blots · free to try
             </p>
             <h2 className="text-4xl font-semibold leading-[1.1] tracking-[-0.02em] text-slate-900 sm:text-5xl">
-              Bad blot? Get a <span className="stain-text">second opinion</span> in seconds
+              Bad blot? Find out <span className="stain-text">what went wrong</span> in seconds
             </h2>
           </div>
         </div>
