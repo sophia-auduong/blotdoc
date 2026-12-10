@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { FlaskConical, Stethoscope, FileText, BarChart3, ClipboardCheck } from "lucide-react"
+import { FlaskConical, Stethoscope, FileText, BarChart3, ClipboardCheck, Loader2 } from "lucide-react"
 import Link from "next/link"
 import { InputPanel } from "./input-panel"
 import { DiagnosisTab } from "./diagnosis-tab"
@@ -65,6 +65,9 @@ export function Workbench() {
     }
   }
 
+  // The results panel stays hidden until the first analysis is started; then the page splits.
+  const showResults = loading || analysis !== MOCK_ANALYSIS
+
   const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
     analysis.mode === "review"
       ? { id: "diagnosis", label: "Protocol Review", icon: <ClipboardCheck className="size-4" /> }
@@ -90,7 +93,11 @@ export function Workbench() {
         </div>
       </header>
 
-      <main className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-6 py-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      <main
+        className={`mx-auto grid grid-cols-1 gap-6 px-6 py-6 ${
+          showResults ? "max-w-7xl lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]" : "max-w-2xl"
+        }`}
+      >
         <div>
           <InputPanel
             mode={mode}
@@ -107,6 +114,7 @@ export function Workbench() {
           />
         </div>
 
+        {showResults && (
         <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
           <nav className="flex gap-1 border-b border-slate-200 px-3 pt-3">
             {tabs.map((t) => (
@@ -125,6 +133,13 @@ export function Workbench() {
             ))}
           </nav>
           <div className="p-5">
+            {loading && analysis === MOCK_ANALYSIS ? (
+              <div className="flex items-center justify-center gap-2 py-20 text-sm text-slate-500">
+                <Loader2 className="size-4 animate-spin" />
+                {mode === "review" ? "Reviewing your protocol…" : "Analyzing your blot…"}
+              </div>
+            ) : (
+            <>
             {analysis.demo && tab !== "analytics" && (
               <p className="mb-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
                 {analysis === MOCK_ANALYSIS
@@ -143,8 +158,11 @@ export function Workbench() {
                 }}
               />
             )}
+            </>
+            )}
           </div>
         </section>
+        )}
       </main>
     </div>
   )

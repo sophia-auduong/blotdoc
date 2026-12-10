@@ -127,8 +127,8 @@ export function InputPanel(props: Props) {
       <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1 text-sm font-medium">
         {(
           [
-            ["troubleshoot", "Troubleshoot a failed blot", Microscope],
-            ["review", "Review protocol before running", ClipboardCheck],
+            ["troubleshoot", "Troubleshoot blot image", Microscope],
+            ["review", "Review protocol", ClipboardCheck],
           ] as const
         ).map(([value, label, Icon]) => (
           <button

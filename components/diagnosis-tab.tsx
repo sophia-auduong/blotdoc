@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { AlertTriangle, BookOpen, Check, Eye, ListChecks, Search } from "lucide-react"
+import { AlertTriangle, BookOpen, Check, ChevronDown, Eye, ListChecks, Search } from "lucide-react"
 import type { Analysis, Likelihood, RiskLevel } from "@/lib/types"
 import { parseProtocol } from "@/lib/protocol-check"
 import { ProtocolCheckCard } from "./protocol-check-card"
@@ -145,13 +145,17 @@ export function DiagnosisTab({ analysis, submitted }: { analysis: Analysis; subm
         </ul>
       </div>
 
-      <div>
-        <SectionTitle icon={<ListChecks className="size-4" />}>
+      <details open className="group">
+        <summary className="mb-3 flex cursor-pointer list-none items-center gap-2 text-sm font-semibold text-slate-800 [&::-webkit-details-marker]:hidden">
+          <span className="text-indigo-600">
+            <ListChecks className="size-4" />
+          </span>
           {L.checklist}
           <span className="ml-auto text-xs font-normal text-slate-500">
             {checked.size}/{analysis.checklist.length} done
           </span>
-        </SectionTitle>
+          <ChevronDown className="size-4 text-slate-400 transition group-open:rotate-180" aria-hidden />
+        </summary>
         <ul className="space-y-2">
           {analysis.checklist.map((item) => {
             const done = checked.has(item.id)
@@ -181,7 +185,7 @@ export function DiagnosisTab({ analysis, submitted }: { analysis: Analysis; subm
             )
           })}
         </ul>
-      </div>
+      </details>
 
       {analysis.citation && (
         <div className="flex items-center gap-2 border-t border-slate-200 pt-4">
