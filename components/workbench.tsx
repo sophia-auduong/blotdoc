@@ -1,13 +1,12 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { FlaskConical, Stethoscope, FileText, History, ClipboardCheck, Loader2 } from "lucide-react"
+import { ArrowRight, FlaskConical, Stethoscope, FileText, History, ClipboardCheck, Loader2 } from "lucide-react"
 import Link from "next/link"
 import { InputPanel } from "./input-panel"
 import { DiagnosisTab } from "./diagnosis-tab"
 import { SopTab } from "./sop-tab"
 import { HistoryTab } from "./history-tab"
-import { ExampleCard } from "./example-card"
 import { EXAMPLES } from "@/lib/examples"
 import { compressImage, makeThumbnail } from "@/lib/image"
 import { MOCK_ANALYSIS } from "@/lib/mock-data"
@@ -112,6 +111,14 @@ export function Workbench() {
     { id: "history", label: history.length ? `History (${history.length})` : "History", icon: <History className="size-4" /> },
   ]
 
+  function openExample() {
+    setAnalysis(EXAMPLES[0].analysis)
+    setSubmitted({ protocol: "", context: "" })
+    setActiveId(undefined)
+    setTab("diagnosis")
+    window.scrollTo({ top: 0, behavior: "smooth" })
+  }
+
   function openEntry(h: HistoryEntry) {
     if (!h.analysis) return
     setAnalysis(h.analysis)
@@ -161,6 +168,20 @@ export function Workbench() {
             <h2 className="text-4xl font-semibold leading-[1.1] tracking-[-0.02em] text-slate-900 sm:text-5xl">
               Bad blot? Find out <span className="stain-text">what went wrong</span> in seconds
             </h2>
+            <button
+              onClick={openExample}
+              className="group mt-6 inline-flex items-center gap-3 rounded-full bg-white py-1.5 pl-1.5 pr-4 text-sm shadow-md shadow-indigo-900/5 ring-1 ring-indigo-100 transition hover:-translate-y-px hover:shadow-lg hover:ring-indigo-300"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={EXAMPLES[0].image} alt="" className="h-9 w-14 rounded-full border border-slate-200 object-cover" />
+              <span className="text-left leading-tight">
+                <span className="block font-semibold text-slate-900">See it in action</span>
+                <span className="block text-xs text-slate-500">Example: a blot with smiling bands</span>
+              </span>
+              <span className="flex size-7 items-center justify-center rounded-full bg-indigo-600 text-white transition group-hover:bg-indigo-700">
+                <ArrowRight className="size-4" />
+              </span>
+            </button>
           </div>
         </div>
       )}
@@ -184,20 +205,6 @@ export function Workbench() {
             onAnalyze={analyze}
             error={error}
           />
-          {!showResults && (
-            <div className="mt-6">
-              <ExampleCard
-                example={EXAMPLES[0]}
-                onOpen={() => {
-                  setAnalysis(EXAMPLES[0].analysis)
-                  setSubmitted({ protocol: "", context: "" })
-                  setActiveId(undefined)
-                  setTab("diagnosis")
-                  window.scrollTo({ top: 0, behavior: "smooth" })
-                }}
-              />
-            </div>
-          )}
         </div>
 
         {showResults && (
