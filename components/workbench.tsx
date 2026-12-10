@@ -195,10 +195,7 @@ export function Workbench() {
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={EXAMPLES[0].image} alt="" className="h-9 w-14 rounded-full border border-slate-200 object-cover" />
-              <span className="text-left leading-tight">
-                <span className="block font-semibold text-slate-900">See it in action</span>
-                <span className="block text-xs text-slate-500">Example: a blot with smiling bands</span>
-              </span>
+              <span className="font-semibold text-slate-900">See it in action</span>
               <span className="flex size-7 items-center justify-center rounded-full bg-indigo-600 text-white transition group-hover:bg-indigo-700">
                 <ArrowRight className="size-4" />
               </span>
