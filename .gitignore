@@ -7,3 +7,4 @@ next-env.d.ts
 
 # CST troubleshooting-guide figures: copyrighted, private testing only
 test-images/cst/
+.env*
