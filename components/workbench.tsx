@@ -1,18 +1,34 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { FlaskConical, Stethoscope, FileText, BarChart3, ClipboardCheck, Loader2 } from "lucide-react"
+import { FlaskConical, Stethoscope, FileText, History, ClipboardCheck, Loader2 } from "lucide-react"
 import Link from "next/link"
 import { InputPanel } from "./input-panel"
 import { DiagnosisTab } from "./diagnosis-tab"
 import { SopTab } from "./sop-tab"
-import { AnalyticsTab } from "./analytics-tab"
-import { compressImage } from "@/lib/image"
+import { HistoryTab } from "./history-tab"
+import { compressImage, makeThumbnail } from "@/lib/image"
 import { MOCK_ANALYSIS } from "@/lib/mock-data"
 import type { Analysis, HistoryEntry, Mode, QuickContext } from "@/lib/types"
 
-type Tab = "diagnosis" | "sop" | "analytics"
+type Tab = "diagnosis" | "sop" | "history"
 const HISTORY_KEY = "labbench-history"
+const HISTORY_MAX = 30
+
+/** Save history, dropping the oldest entries if the browser's storage is full. */
+function saveHistory(list: HistoryEntry[]): HistoryEntry[] {
+  let next = list.slice(-HISTORY_MAX)
+  while (next.length) {
+    try {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(next))
+      return next
+    } catch {
+      next = next.slice(1)
+    }
+  }
+  localStorage.removeItem(HISTORY_KEY)
+  return next
+}
 
 export function Workbench() {
   const [mode, setMode] = useState<Mode>("troubleshoot")
@@ -26,6 +42,8 @@ export function Workbench() {
   const [history, setHistory] = useState<HistoryEntry[]>([])
   // Inputs as they were when the current result was produced.
   const [submitted, setSubmitted] = useState({ protocol: "", context: "" })
+  const [activeId, setActiveId] = useState<string | undefined>()
+  const [browsing, setBrowsing] = useState(false)
 
   useEffect(() => {
     try {
@@ -51,12 +69,23 @@ export function Workbench() {
       if (!res.ok) throw new Error(data.error || "Analysis failed")
 
       setAnalysis(data)
-      setSubmitted({ protocol, context: context.bandInfo })
+      const sub = { protocol, context: context.bandInfo }
+      setSubmitted(sub)
       setTab("diagnosis")
-      if (!data.demo && data.mode !== "review") {
-        const next = [...history, { at: new Date().toISOString(), category: data.failure_category }]
-        setHistory(next)
-        localStorage.setItem(HISTORY_KEY, JSON.stringify(next))
+      if (!data.demo) {
+        const thumb = file && mode === "troubleshoot" ? await makeThumbnail(file).catch(() => undefined) : undefined
+        const entry: HistoryEntry = {
+          id: crypto.randomUUID(),
+          at: new Date().toISOString(),
+          mode: data.mode === "review" ? "review" : "troubleshoot",
+          category: data.failure_category,
+          headline: data.mode === "review" ? data.failure_category : data.root_causes?.[0]?.title?.replace(/^\([^)]*\)\s*/, ""),
+          thumb,
+          analysis: data,
+          submitted: { protocol: protocol.slice(0, 5000), context: context.bandInfo },
+        }
+        setActiveId(entry.id)
+        setHistory((h) => saveHistory([...h, entry]))
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Analysis failed")
@@ -66,15 +95,28 @@ export function Workbench() {
   }
 
   // The results panel stays hidden until the first analysis is started; then the page splits.
-  const showResults = loading || analysis !== MOCK_ANALYSIS
+  const hasResult = analysis !== MOCK_ANALYSIS
+  const showResults = loading || hasResult || browsing
 
   const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
-    analysis.mode === "review"
-      ? { id: "diagnosis", label: "Protocol Review", icon: <ClipboardCheck className="size-4" /> }
-      : { id: "diagnosis", label: "Diagnosis", icon: <Stethoscope className="size-4" /> },
-    { id: "sop", label: "Revised SOP", icon: <FileText className="size-4" /> },
-    { id: "analytics", label: "Lab Analytics", icon: <BarChart3 className="size-4" /> },
+    ...(hasResult || loading
+      ? [
+          analysis.mode === "review"
+            ? { id: "diagnosis" as Tab, label: "Protocol Review", icon: <ClipboardCheck className="size-4" /> }
+            : { id: "diagnosis" as Tab, label: "Diagnosis", icon: <Stethoscope className="size-4" /> },
+          { id: "sop" as Tab, label: "Revised SOP", icon: <FileText className="size-4" /> },
+        ]
+      : []),
+    { id: "history", label: history.length ? `History (${history.length})` : "History", icon: <History className="size-4" /> },
   ]
+
+  function openEntry(h: HistoryEntry) {
+    if (!h.analysis) return
+    setAnalysis(h.analysis)
+    setSubmitted(h.submitted || { protocol: "", context: "" })
+    setActiveId(h.id)
+    setTab("diagnosis")
+  }
 
   return (
     <div className="min-h-screen">
@@ -87,6 +129,17 @@ export function Workbench() {
             Blot<span className="text-indigo-600">Doc</span>
           </h1>
           <nav className="ml-auto flex items-center gap-2">
+            {history.length > 0 && (
+              <button
+                onClick={() => {
+                  setBrowsing(true)
+                  setTab("history")
+                }}
+                className="rounded-full px-3 py-1.5 text-sm font-semibold text-slate-600 transition hover:text-indigo-700"
+              >
+                Past blots ({history.length})
+              </button>
+            )}
             <Link
               href="/results"
               className="rounded-full border border-slate-200 px-4 py-1.5 text-sm font-semibold text-slate-700 transition hover:border-indigo-400 hover:text-indigo-700"
@@ -150,25 +203,28 @@ export function Workbench() {
             ))}
           </nav>
           <div className="p-6">
-            {loading && analysis === MOCK_ANALYSIS ? (
+            {loading && !hasResult && tab !== "history" ? (
               <div className="flex items-center justify-center gap-2 py-20 text-sm text-slate-500">
                 <Loader2 className="size-4 animate-spin" />
                 {mode === "review" ? "Reviewing your protocol…" : "Analyzing your blot…"}
               </div>
             ) : (
             <>
-            {analysis.demo && tab !== "analytics" && (
+            {analysis.demo && hasResult && tab !== "history" && (
               <p className="mb-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
                 {analysis === MOCK_ANALYSIS
                   ? "Example result. Add a blot photo or a protocol on the left, then run an analysis to see your own."
                   : "Sample data. Add GROQ_API_KEY to .env.local to get live AI results."}
               </p>
             )}
-            {tab === "diagnosis" && <DiagnosisTab analysis={analysis} submitted={submitted} />}
-            {tab === "sop" && <SopTab text={analysis.revised_protocol_step} />}
-            {tab === "analytics" && (
-              <AnalyticsTab
+            {tab === "diagnosis" && hasResult && <DiagnosisTab key={activeId} analysis={analysis} submitted={submitted} />}
+            {tab === "sop" && hasResult && <SopTab text={analysis.revised_protocol_step} changes={analysis.sop_changes} />}
+            {tab === "history" && (
+              <HistoryTab
                 history={history}
+                activeId={hasResult ? activeId : undefined}
+                onOpen={openEntry}
+                onDelete={(h) => setHistory((list) => saveHistory(list.filter((x) => x !== h)))}
                 onClear={() => {
                   setHistory([])
                   localStorage.removeItem(HISTORY_KEY)

@@ -216,7 +216,7 @@ export default function ResultsPage() {
             <b>Where BlotDoc did better:</b> one ranked main cause and a short ordered checklist instead of five to
             eight equal possibilities; no advice against the lab&apos;s rules (ChatGPT&apos;s first fix for high
             background was the one the lab&apos;s rules warn against); and the same structure every time, saved to a
-            lab analytics view.
+            history of past blots.
           </p>
         </Section>
 

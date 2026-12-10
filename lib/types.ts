@@ -55,12 +55,25 @@ export interface Analysis {
   visual_diagnosis: { summary: string; observations: Observation[] }
   root_causes: RootCause[]
   checklist: ChecklistItem[]
-  revised_protocol_step: string
+  revised_protocol_step: string // plain text of the revised steps (for copying)
+  sop_changes?: SopChange[] // original step vs revised step, with the reason
   citation: string
   demo?: boolean // true when served without a live AI key
+}
+
+export interface SopChange {
+  original: string
+  revised: string
+  why: string
 }
 
 export interface HistoryEntry {
   at: string
   category: string
+  id?: string // entries with an id have a saved result (and maybe a thumbnail)
+  mode?: Mode
+  thumb?: string // small JPEG data URL of the uploaded blot
+  headline?: string // top cause or main risk
+  analysis?: Analysis
+  submitted?: { protocol: string; context: string }
 }

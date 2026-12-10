@@ -25,7 +25,7 @@ const JSON_SPEC = `Respond ONLY with a valid JSON object matching this exact str
   },
   "root_causes": [{ "issue": "string (one of issues)", "title": "string", "detail": "string", "likelihood": "High" }],
   "checklist": [{ "id": "step-1", "text": "string", "hint": "string" }],
-  "revised_protocol_step": "string (numbered steps, newline separated)",
+  "sop_changes": [{ "original": "string (the user's step as written, shortened; or 'Not stated' if their protocol doesn't give it)", "revised": "string (the improved step)", "why": "string (reason, tied to what you saw)" }],
   "citation": "string (names of the sources used)",
   "assumptions": ["string"],
   "loading_concern": "none",
@@ -35,14 +35,14 @@ Rules: "confidence" is a number between 0 and 1. "likelihood" must be "High", "M
 Provide 3 observations, 3 root_causes, and 4 checklist items in total, shared across the issues (cover each issue at least once).
 Root causes and checklist: for each issue, use the matching FAILURE PATTERNS entry first, and put its named "Fix:" actions in the checklist before general advice.
 "issues": list a second or third issue ONLY if it is clearly visible on its own; most blots have one. With no description from the user, default to one issue unless a second is unmistakable. Never list a cause as an issue (e.g. low protein load explains Weak Signal; it is not a separate "Loading Control Issue" unless the loading control itself is uneven).
-Be concise: summary under 35 words; each observation value and detail under 18 words; each hint under 12 words; revised_protocol_step at most 5 short numbered lines.
+Be concise: summary under 35 words; each observation value and detail under 18 words; each hint under 12 words; "sop_changes": 1-3 items, only steps you would change, most important first; each original, revised and why under 15 words.
 "assumptions": list what you had to assume because information was missing (e.g. which band is the loading control, the image source, the protocol). Use an empty list if nothing important was assumed.`
 
 // Review mode reuses the same fields with different meanings, so the UI and
 // parsing stay shared:
 //   failure_category -> one-line headline   visual_diagnosis -> overall assessment
 //   root_causes      -> vulnerabilities      (likelihood = severity)
-//   checklist        -> improvements         revised_protocol_step -> improved steps
+//   checklist        -> improvements         sop_changes -> original vs improved steps
 const REVIEW_SPEC = `This is a PRE-RUN PROTOCOL REVIEW: nothing has failed yet. Find weaknesses that could cause a failed blot and suggest improvements.
 Respond ONLY with a valid JSON object matching this exact structure:
 {
@@ -55,7 +55,7 @@ Respond ONLY with a valid JSON object matching this exact structure:
   },
   "root_causes": [{ "title": "string (vulnerability)", "detail": "string (why it is a risk and what failure it would cause)", "likelihood": "High" }],
   "checklist": [{ "id": "step-1", "text": "string (specific improvement)", "hint": "string (source or reason)" }],
-  "revised_protocol_step": "string (only the protocol steps you would change, rewritten, numbered, newline separated)",
+  "sop_changes": [{ "original": "string (the step as written in the protocol, shortened; or 'Not stated' if missing)", "revised": "string (the improved step)", "why": "string (reason)" }],
   "citation": "string (names of the sources used)",
   "assumptions": ["string"],
   "loading_concern": "none",
@@ -64,7 +64,7 @@ Respond ONLY with a valid JSON object matching this exact structure:
 Rules: "risk_level" is "Low", "Moderate" or "High" (overall chance this protocol produces a failed or unreliable blot). "likelihood" here means SEVERITY: "High", "Medium" or "Low". "confidence" (0-1) is how confident you are in the review.
 Provide exactly 3 observations, 0-3 vulnerabilities (only real defects; do not invent problems), and 3-4 improvements.
 A sound protocol gets "risk_level": "Low" with 0 or 1 minor vulnerabilities; "Low" is a normal, expected answer. Never list as a vulnerability: a setting the automated checks verified OK, a value you merely cannot verify (e.g. a typical dilution like 1:1000 with no datasheet) - put "check the datasheet" in the checklist instead - or a setting the reference notes do not contradict.
-Be very concise: summary under 35 words; each value, detail and hint under 18 words; revised_protocol_step at most 6 short numbered lines.
+Be very concise: summary under 35 words; each value, detail and hint under 18 words; "sop_changes": 1-3 items, only steps you would change, most important first; each original, revised and why under 15 words.
 "assumptions": what you had to assume (e.g. target size, apparatus). Empty list if nothing important was assumed.`
 
 const SYSTEM_INSTRUCTIONS = `You are LabBench Copilot, a senior wet-lab postdoc specializing in Western blot troubleshooting.
@@ -135,7 +135,21 @@ function normalize(raw: any): Analysis {
       text: String(c?.text ?? ""),
       hint: String(c?.hint ?? ""),
     })),
-    revised_protocol_step: String(raw?.revised_protocol_step || ""),
+    sop_changes: list(raw?.sop_changes)
+      .map((c: any) => ({
+        original: String(c?.original ?? "").trim() || "Not stated",
+        revised: String(c?.revised ?? "").trim(),
+        why: String(c?.why ?? "").trim(),
+      }))
+      .filter((c: { revised: string }) => c.revised)
+      .slice(0, 4),
+    revised_protocol_step: String(
+      raw?.revised_protocol_step ||
+        list(raw?.sop_changes)
+          .map((c: any, i: number) => (c?.revised ? `${i + 1}. ${String(c.revised).trim()}` : ""))
+          .filter(Boolean)
+          .join("\n"),
+    ),
     citation: String(raw?.citation || ""),
     assumptions: Array.isArray(raw?.assumptions) ? raw.assumptions.map(String).filter(Boolean) : [],
     loading_concern: raw?.loading_concern === "too_little" || raw?.loading_concern === "too_much" ? raw.loading_concern : "none",
