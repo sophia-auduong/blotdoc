@@ -8,3 +8,9 @@ next-env.d.ts
 # CST troubleshooting-guide figures: copyrighted, private testing only
 test-images/cst/
 .env*
+
+# Test blot photos: source not recorded, kept local only
+test-images/*.jpg
+test-images/*.jpeg
+test-images/*.png
+test-images/*.webp
