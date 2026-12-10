@@ -2,8 +2,8 @@ import type { Metadata } from "next"
 import Link from "next/link"
 
 export const metadata: Metadata = {
-  title: "Results · LabBench Copilot",
-  description: "How LabBench Copilot was tested: expert troubleshooting cases and a head-to-head against ChatGPT.",
+  title: "Results · BlotDoc",
+  description: "How BlotDoc was tested: expert troubleshooting cases and a head-to-head against ChatGPT.",
 }
 
 function Stat({ value, label, sub }: { value: string; label: string; sub: string }) {
@@ -74,7 +74,7 @@ export default function ResultsPage() {
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-6 py-4">
           <div>
-            <div className="text-lg font-semibold leading-tight">LabBench Copilot · Results</div>
+            <div className="text-lg font-semibold leading-tight">BlotDoc · Results</div>
             <p className="text-xs text-slate-500">How it was tested, and what changed</p>
           </div>
           <Link href="/" className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">
@@ -86,7 +86,7 @@ export default function ResultsPage() {
       <main className="mx-auto max-w-4xl px-6 py-10">
         <h1 className="text-3xl font-semibold tracking-tight">A Western blot troubleshooter, tested against expert cases and ChatGPT</h1>
         <p className="mt-4 text-[15px] leading-relaxed text-slate-700">
-          LabBench Copilot reads a failed blot photo or a protocol and returns one ranked main cause, a short ordered
+          BlotDoc reads a failed blot photo or a protocol and returns one ranked main cause, a short ordered
           fix checklist and a revised SOP. It runs on a free open model, so the gains below come from how the tool is
           built, not from a bigger model: specialist troubleshooting notes, a lab&apos;s own rules, and exact checks
           written in code.
@@ -165,10 +165,10 @@ export default function ResultsPage() {
           </p>
           <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
             <div className="text-sm font-medium">Total score (higher is better)</div>
-            <Bar label="LabBench" value={75.5} max={80} tone="brand" />
+            <Bar label="BlotDoc" value={75.5} max={80} tone="brand" />
             <Bar label="ChatGPT" value={65} max={80} tone="muted" />
             <div className="pt-2 text-xs text-slate-500">
-              LabBench scored 73 on the first run; 75.5 after the four new coded checks described below.
+              BlotDoc scored 73 on the first run; 75.5 after the four new coded checks described below.
             </div>
           </div>
           <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
@@ -176,7 +176,7 @@ export default function ResultsPage() {
               <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
                 <tr>
                   <th className="px-4 py-2 font-medium">Part</th>
-                  <th className="px-4 py-2 font-medium">LabBench</th>
+                  <th className="px-4 py-2 font-medium">BlotDoc</th>
                   <th className="px-4 py-2 font-medium">ChatGPT</th>
                 </tr>
               </thead>
@@ -204,7 +204,7 @@ export default function ResultsPage() {
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
             <b>Read this honestly.</b> On raw diagnostic accuracy the two are close: the lead comes mostly from blot
             photos, from never breaking the lab&apos;s rules, and from focused answers. Scoring was done by the AI
-            assistant that helped build LabBench, not blind. A blind sheet with the answers anonymised is ready for a
+            assistant that helped build BlotDoc, not blind. A blind sheet with the answers anonymised is ready for a
             human grader, and that score should replace this one if it differs.
           </div>
           <p>
@@ -213,7 +213,7 @@ export default function ResultsPage() {
             explained LC3-I versus LC3-II for an autophagy marker; and it cited sources with links.
           </p>
           <p>
-            <b>Where LabBench did better:</b> one ranked main cause and a short ordered checklist instead of five to
+            <b>Where BlotDoc did better:</b> one ranked main cause and a short ordered checklist instead of five to
             eight equal possibilities; no advice against the lab&apos;s rules (ChatGPT&apos;s first fix for high
             background was the one the lab&apos;s rules warn against); and the same structure every time, saved to a
             lab analytics view.
@@ -250,7 +250,7 @@ export default function ResultsPage() {
 
         <footer className="mt-14 border-t border-slate-200 pt-6 text-xs text-slate-500">
           Tests run 7 to 9 December 2026 on the free Groq tier (qwen3.8-27b, temperature 0). Uploads are sent to Groq
-          for analysis and are not stored by LabBench.
+          for analysis and are not stored by BlotDoc.
         </footer>
       </main>
     </div>

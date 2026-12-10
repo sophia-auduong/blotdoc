@@ -226,22 +226,22 @@ export function runChecks(p: ParsedProtocol, datasheet?: DatasheetInfo | null): 
   const secAgainst = [...new Set(p.secondaries.map((a) => a.against).filter(Boolean))] as string[]
   for (const s of p.secondaries) {
     if (s.host && s.against && s.host === s.against)
-      items.push({ id: `host-self-${s.host}`, label: "Secondary host species", status: "error", source: "LabBench expert notes",
+      items.push({ id: `host-self-${s.host}`, label: "Secondary host species", status: "error", source: "BlotDoc expert notes",
         message: `"${s.host} anti-${s.against}" can't work: animals don't make antibodies against their own immunoglobulins. Use a secondary raised in another species.` })
   }
   if (primaryHosts.length && secAgainst.length) {
     for (const h of primaryHosts) {
       if (!secAgainst.includes(h))
-        items.push({ id: `host-match-${h}`, label: "Primary ↔ secondary species", status: "error", source: "LabBench expert notes",
+        items.push({ id: `host-match-${h}`, label: "Primary ↔ secondary species", status: "error", source: "BlotDoc expert notes",
           message: `The ${h} primary has no anti-${h} secondary (secondaries found: anti-${secAgainst.join(", anti-")}). The target won't be detected.` })
       else
-        items.push({ id: `host-match-${h}`, label: "Primary ↔ secondary species", status: "ok", source: "LabBench expert notes",
+        items.push({ id: `host-match-${h}`, label: "Primary ↔ secondary species", status: "ok", source: "BlotDoc expert notes",
           message: `${h[0].toUpperCase() + h.slice(1)} primary is matched by an anti-${h} secondary.` })
       const sameHost = p.secondaries.find((s) => s.host === h && s.against === h)
       if (sameHost) continue
       const clash = p.secondaries.find((s) => s.host === h)
       if (clash && clash.against !== h)
-        items.push({ id: `host-clash-${h}`, label: "Secondary host species", status: "warn", source: "LabBench expert notes",
+        items.push({ id: `host-clash-${h}`, label: "Secondary host species", status: "warn", source: "BlotDoc expert notes",
           message: `A secondary is raised in ${h}, the same species as a primary. It may bind that primary directly; prefer a host that isn't used for any primary.` })
     }
   }
@@ -289,7 +289,7 @@ export function runChecks(p: ParsedProtocol, datasheet?: DatasheetInfo | null): 
 
   // 6. Gel run temperature
   if (p.runVolts !== undefined && p.runVolts > 150 && p.runCooled !== true)
-    items.push({ id: "run-heat", label: "Gel run temperature", status: "warn", source: "Bio-Rad, LabBench expert notes",
+    items.push({ id: "run-heat", label: "Gel run temperature", status: "warn", source: "Bio-Rad, BlotDoc expert notes",
       message: `Running at ${p.runVolts} V ${p.runCooled === false ? "at room temperature with no cooling" : "with no cooling stated"} can overheat the gel and give curved (smiling) or distorted bands. Lower to ~100-150 V, or cool the tank (ice pack, cold room, pre-chilled buffer), unless your gel system is rated for fast runs.` })
 
   // 7. Phospho target without phosphatase inhibitors

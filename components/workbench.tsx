@@ -81,7 +81,7 @@ export function Workbench() {
             <FlaskConical className="size-5" />
           </div>
           <div>
-            <h1 className="text-lg font-semibold leading-tight">LabBench Copilot</h1>
+            <h1 className="text-lg font-semibold leading-tight">BlotDoc</h1>
             <p className="text-xs text-slate-500">Western blot troubleshooting &amp; protocol review</p>
           </div>
           <Link href="/results" className="ml-auto text-sm font-medium text-indigo-700 hover:underline">

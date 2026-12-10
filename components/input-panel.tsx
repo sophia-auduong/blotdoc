@@ -398,7 +398,7 @@ export function InputPanel(props: Props) {
         {loading ? (review ? "Reviewing…" : "Analyzing…") : review ? "Review Protocol" : "Analyze Failure"}
       </button>
       <p className="text-center text-[11px] leading-snug text-slate-400">
-        Your image and text are sent to Groq, a third-party AI service, to produce the analysis. LabBench doesn&apos;t
+        Your image and text are sent to Groq, a third-party AI service, to produce the analysis. BlotDoc doesn&apos;t
         store your uploads; past results are saved only in this browser. Don&apos;t upload confidential or unpublished
         data you can&apos;t share.
       </p>
