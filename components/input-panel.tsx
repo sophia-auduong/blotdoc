@@ -126,6 +126,9 @@ export function InputPanel(props: Props) {
       <span className="mb-1 block text-sm font-medium text-slate-800">
         {review ? "Target & loading control" : "Which band is which?"}
         <span className="font-normal text-slate-400"> (target name optional)</span>
+        <span className="ml-2 rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 ring-1 ring-indigo-100">
+          Recommended
+        </span>
       </span>
       <input
         maxLength={MAX_CONTEXT_CHARS}
@@ -337,16 +340,16 @@ export function InputPanel(props: Props) {
             />
           </div>
 
+          {bandField}
+
           {/* Optional details */}
           <details className="group rounded-2xl border border-slate-200 open:bg-slate-50/50">
             <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm [&::-webkit-details-marker]:hidden">
-              <span className="font-semibold text-slate-800">Add details for a sharper diagnosis</span>
+              <span className="font-semibold text-slate-800">Add your protocol for a sharper diagnosis</span>
               <span className="text-slate-400">· optional</span>
               <ChevronDown className="ml-auto size-4 text-slate-400 transition group-open:rotate-180" aria-hidden />
             </summary>
             <div className="space-y-4 border-t border-slate-200 px-4 pb-4 pt-3">
-              <p className="text-xs text-slate-500">Band labels and your protocol are the two details that improve answers most.</p>
-              {bandField}
               <label className="block">
                 <span className="mb-1 block text-sm font-medium text-slate-800">Image source</span>
                 <select

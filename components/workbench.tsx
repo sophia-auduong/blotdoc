@@ -106,10 +106,6 @@ export function Workbench() {
             <h2 className="text-4xl font-semibold leading-[1.1] tracking-[-0.02em] text-slate-900 sm:text-5xl">
               Bad blot? Get a <span className="stain-text">second opinion</span> in seconds
             </h2>
-            <p className="mx-auto mt-4 max-w-xl text-lg leading-relaxed text-slate-600">
-              Upload a blot photo or paste your protocol. BlotDoc names the most likely cause, gives you a short fix
-              checklist and rewrites the step that went wrong.
-            </p>
           </div>
         </div>
       )}
