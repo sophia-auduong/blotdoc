@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { ClipboardCheck, FileUp, ImagePlus, Lightbulb, Loader2, Microscope, X } from "lucide-react"
+import { ChevronLeft, ChevronRight, ClipboardCheck, FileUp, ImagePlus, Lightbulb, Loader2, Microscope, X } from "lucide-react"
 import { MAX_CONTEXT_CHARS, protocolLimit, type ImageSource, type Mode, type QuickContext } from "@/lib/types"
 
 const EXAMPLE = `Protocol:
@@ -226,41 +226,26 @@ export function InputPanel(props: Props) {
         </label>
         {!review && (
           <>
-            <label className="block">
-              <span className="mb-1 block text-xs font-medium text-slate-700">
+            <div role="group" aria-labelledby="symptom-label">
+              <span id="symptom-label" className="mb-1 block text-xs font-medium text-slate-700">
                 What looks wrong?{" "}
                 <span className={needSymptom ? "font-medium text-amber-700" : "font-normal text-slate-400"}>
                   {hasImage ? "(required with a photo - tap all that apply)" : "(tap all that apply)"}
                 </span>
               </span>
-              <div className="mb-2 flex flex-wrap gap-1.5">
-                {SYMPTOMS.map((sym) => {
-                  const on = symptomParts(context.symptom).includes(sym)
-                  return (
-                    <button
-                      key={sym}
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => set({ symptom: toggleSymptom(context.symptom, sym) })}
-                      className={`rounded-full border px-2.5 py-1 text-xs transition ${
-                        on
-                          ? "border-indigo-600 bg-indigo-600 text-white"
-                          : "border-slate-300 bg-white text-slate-600 hover:border-indigo-400 hover:text-indigo-700"
-                      }`}
-                    >
-                      {sym}
-                    </button>
-                  )
-                })}
-              </div>
+              <SymptomCarousel
+                selected={symptomParts(context.symptom)}
+                onToggle={(sym) => set({ symptom: toggleSymptom(context.symptom, sym) })}
+              />
               <input
                 maxLength={MAX_CONTEXT_CHARS}
                 value={context.symptom}
                 onChange={(e) => set({ symptom: e.target.value })}
                 placeholder="…or describe it, e.g. some lanes much fainter than others"
+                aria-label="Describe what looks wrong"
                 className={inputCls}
               />
-            </label>
+            </div>
             <label className="block">
               <span className="mb-1 block text-xs font-medium text-slate-700">Image source</span>
               <select
@@ -403,5 +388,75 @@ export function InputPanel(props: Props) {
         data you can&apos;t share.
       </p>
     </section>
+  )
+}
+
+function SymptomCarousel({ selected, onToggle }: { selected: string[]; onToggle: (sym: string) => void }) {
+  const track = useRef<HTMLDivElement>(null)
+  const [edges, setEdges] = useState({ start: true, end: false })
+
+  const update = () => {
+    const el = track.current
+    if (!el) return
+    setEdges({ start: el.scrollLeft <= 2, end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 2 })
+  }
+  useEffect(() => {
+    update()
+    const el = track.current
+    if (!el) return
+    const ro = new ResizeObserver(update)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
+  const spin = (dir: 1 | -1) => {
+    const el = track.current
+    if (!el) return
+    el.scrollBy({ left: dir * el.clientWidth * 0.7, behavior: "smooth" })
+  }
+
+  const arrow =
+    "absolute top-1/2 z-10 flex size-7 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-sm transition hover:border-indigo-400 hover:text-indigo-700"
+
+  return (
+    <div className="relative mb-2">
+      {!edges.start && (
+        <button type="button" aria-label="Show previous options" onClick={() => spin(-1)} className={`${arrow} left-0`}>
+          <ChevronLeft className="size-4" />
+        </button>
+      )}
+      <div
+        ref={track}
+        onScroll={update}
+        className="flex snap-x snap-mandatory gap-1.5 overflow-x-auto scroll-smooth py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        style={{
+          maskImage: `linear-gradient(to right, ${edges.start ? "#000" : "transparent"} 0, #000 2.5rem, #000 calc(100% - 2.5rem), ${edges.end ? "#000" : "transparent"} 100%)`,
+        }}
+      >
+        {SYMPTOMS.map((sym) => {
+          const on = selected.includes(sym)
+          return (
+            <button
+              key={sym}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onToggle(sym)}
+              className={`shrink-0 snap-start whitespace-nowrap rounded-full border px-2.5 py-1 text-xs transition ${
+                on
+                  ? "border-indigo-600 bg-indigo-600 text-white"
+                  : "border-slate-300 bg-white text-slate-600 hover:border-indigo-400 hover:text-indigo-700"
+              }`}
+            >
+              {sym}
+            </button>
+          )
+        })}
+      </div>
+      {!edges.end && (
+        <button type="button" aria-label="Show more options" onClick={() => spin(1)} className={`${arrow} right-0`}>
+          <ChevronRight className="size-4" />
+        </button>
+      )}
+    </div>
   )
 }
