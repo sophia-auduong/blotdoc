@@ -135,14 +135,22 @@ export function InputPanel(props: Props) {
             key={value}
             onClick={() => onMode(value)}
             className={`flex items-center justify-center gap-1.5 rounded-md px-2 py-2 text-xs transition sm:text-sm ${
-              mode === value ? "bg-white text-indigo-700 shadow-sm" : "text-slate-500 hover:text-slate-800"
+              mode === value
+                ? "bg-indigo-500 text-white shadow-md ring-1 ring-indigo-600"
+                : "text-slate-500 hover:bg-white/70 hover:text-indigo-700"
             }`}
+            aria-pressed={mode === value}
           >
             <Icon className="size-4 shrink-0" />
             {label}
           </button>
         ))}
       </div>
+      <p className="-mt-2 text-center text-sm text-slate-600">
+        {review
+          ? "Want a second opinion on your protocol? We'll give you some suggestions."
+          : "Don't know what happened with your Western blot? Let's find out."}
+      </p>
 
       {/* Image (troubleshoot only: a protocol under review usually has no blot yet) */}
       {!review && (
