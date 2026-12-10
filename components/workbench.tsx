@@ -7,6 +7,8 @@ import { InputPanel } from "./input-panel"
 import { DiagnosisTab } from "./diagnosis-tab"
 import { SopTab } from "./sop-tab"
 import { HistoryTab } from "./history-tab"
+import { ExampleCard } from "./example-card"
+import { EXAMPLES } from "@/lib/examples"
 import { compressImage, makeThumbnail } from "@/lib/image"
 import { MOCK_ANALYSIS } from "@/lib/mock-data"
 import type { Analysis, HistoryEntry, Mode, QuickContext } from "@/lib/types"
@@ -182,6 +184,20 @@ export function Workbench() {
             onAnalyze={analyze}
             error={error}
           />
+          {!showResults && (
+            <div className="mt-6">
+              <ExampleCard
+                example={EXAMPLES[0]}
+                onOpen={() => {
+                  setAnalysis(EXAMPLES[0].analysis)
+                  setSubmitted({ protocol: "", context: "" })
+                  setActiveId(undefined)
+                  setTab("diagnosis")
+                  window.scrollTo({ top: 0, behavior: "smooth" })
+                }}
+              />
+            </div>
+          )}
         </div>
 
         {showResults && (
@@ -210,6 +226,15 @@ export function Workbench() {
               </div>
             ) : (
             <>
+            {analysis.example && tab !== "history" && (
+              <div className="mb-4 flex items-center gap-3 rounded-2xl border border-indigo-100 bg-indigo-50/60 p-2.5 text-sm text-indigo-900">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={EXAMPLES[0].image} alt="" className="h-12 w-20 rounded-lg border border-indigo-100 object-cover" />
+                <span>
+                  <b>Example result</b> for a simulated blot. Upload your own on the left to get yours.
+                </span>
+              </div>
+            )}
             {analysis.demo && hasResult && tab !== "history" && (
               <p className="mb-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
                 {analysis === MOCK_ANALYSIS

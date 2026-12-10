@@ -60,6 +60,7 @@ export interface Analysis {
   sop_changes?: SopChange[] // original step vs revised step, with the reason
   citation: string
   demo?: boolean // true when served without a live AI key
+  example?: boolean // a saved example result (simulated blot), not the user's own
 }
 
 export interface SopChange {
