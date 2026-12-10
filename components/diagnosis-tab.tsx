@@ -82,7 +82,7 @@ export function DiagnosisTab({ analysis, submitted }: { analysis: Analysis; subm
             <span className="whitespace-nowrap font-semibold text-slate-800">
               {analysis.assumptions.length === 1 ? "1 thing" : `${analysis.assumptions.length} things`} the AI had to guess
             </span>
-            <span className="text-slate-500">· check them to make this {L.noun} more accurate</span>
+            <span className="hidden text-slate-500 sm:inline">· check them to make this {L.noun} more accurate</span>
             <span className="ml-auto text-indigo-700 group-open:hidden">Show</span>
             <span className="ml-auto hidden text-indigo-700 group-open:inline">Hide</span>
           </summary>

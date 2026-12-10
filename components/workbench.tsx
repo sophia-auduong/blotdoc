@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { ArrowRight, FlaskConical, Stethoscope, FileText, History, ClipboardCheck, Loader2 } from "lucide-react"
+import { ArrowRight, PanelLeftClose, PanelLeftOpen, FlaskConical, Stethoscope, FileText, History, ClipboardCheck, Loader2 } from "lucide-react"
 import Link from "next/link"
 import { InputPanel } from "./input-panel"
 import { DiagnosisTab } from "./diagnosis-tab"
@@ -45,6 +45,15 @@ export function Workbench() {
   const [submitted, setSubmitted] = useState({ protocol: "", context: "" })
   const [activeId, setActiveId] = useState<string | undefined>()
   const [browsing, setBrowsing] = useState(false)
+  const [thumbUrl, setThumbUrl] = useState<string | null>(null)
+  useEffect(() => {
+    if (!file) return setThumbUrl(null)
+    const url = URL.createObjectURL(file)
+    setThumbUrl(url)
+    return () => URL.revokeObjectURL(url)
+  }, [file])
+  // Once results show, the input form folds into a slim "Input" sidebar to cut clutter.
+  const [inputOpen, setInputOpen] = useState(true)
 
   useEffect(() => {
     try {
@@ -70,6 +79,7 @@ export function Workbench() {
       if (!res.ok) throw new Error(data.error || "Analysis failed")
 
       setAnalysis(data)
+      setInputOpen(false)
       const sub = { protocol, context: context.bandInfo }
       setSubmitted(sub)
       setTab("diagnosis")
@@ -98,6 +108,7 @@ export function Workbench() {
   // The results panel stays hidden until the first analysis is started; then the page splits.
   const hasResult = analysis !== MOCK_ANALYSIS
   const showResults = loading || hasResult || browsing
+  const folded = showResults && !inputOpen && !loading
 
   const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
     ...(hasResult || loading
@@ -123,10 +134,12 @@ export function Workbench() {
     setBrowsing(false)
     setActiveId(undefined)
     setTab("diagnosis")
+    setInputOpen(true)
     window.scrollTo({ top: 0, behavior: "smooth" })
   }
 
   function openExample() {
+    setInputOpen(false)
     setAnalysis(EXAMPLES[0].analysis)
     setSubmitted({ protocol: "", context: "" })
     setActiveId(undefined)
@@ -137,6 +150,7 @@ export function Workbench() {
   function openEntry(h: HistoryEntry) {
     if (!h.analysis) return
     setAnalysis(h.analysis)
+    setInputOpen(false)
     setSubmitted(h.submitted || { protocol: "", context: "" })
     setActiveId(h.id)
     setTab("diagnosis")
@@ -165,14 +179,14 @@ export function Workbench() {
                   setBrowsing(true)
                   setTab("history")
                 }}
-                className="rounded-full px-3 py-1.5 text-sm font-semibold text-slate-600 transition hover:text-indigo-700"
+                className="whitespace-nowrap rounded-full px-2 py-1.5 text-xs font-semibold text-slate-600 transition hover:text-indigo-700 sm:px-3 sm:text-sm"
               >
                 Past blots ({history.length})
               </button>
             )}
             <Link
               href="/results"
-              className="rounded-full border border-slate-200 px-4 py-1.5 text-sm font-semibold text-slate-700 transition hover:border-indigo-400 hover:text-indigo-700"
+              className="whitespace-nowrap rounded-full border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-400 hover:text-indigo-700 sm:px-4 sm:text-sm"
             >
               How we tested it
             </Link>
@@ -206,10 +220,39 @@ export function Workbench() {
 
       <main
         className={`mx-auto grid grid-cols-1 gap-6 px-6 ${
-          showResults ? "max-w-7xl py-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]" : "max-w-2xl pb-16 pt-8"
+          !showResults
+            ? "max-w-2xl pb-16 pt-8"
+            : folded
+              ? "max-w-6xl py-8 lg:grid-cols-[3.5rem_minmax(0,1fr)]"
+              : "max-w-7xl py-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]"
         }`}
       >
-        <div>
+        <div className="min-w-0">
+          {folded && (
+            <button
+              onClick={() => setInputOpen(true)}
+              aria-label="Show input"
+              title="Show input"
+              className="group flex w-full items-center gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-indigo-300 hover:text-indigo-700 lg:sticky lg:top-20 lg:w-14 lg:flex-col lg:gap-3 lg:px-0 lg:py-4"
+            >
+              <PanelLeftOpen className="size-5 shrink-0 text-indigo-600" />
+              <span className="lg:[writing-mode:vertical-rl] lg:rotate-180">Input</span>
+              {file && mode === "troubleshoot" && thumbUrl && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={thumbUrl} alt="" className="ml-auto h-8 w-12 rounded-md border border-slate-200 object-cover lg:ml-0 lg:size-9" />
+              )}
+              <span className="ml-auto text-xs font-medium text-slate-400 lg:hidden">{file || protocol ? "Edit" : "Show"}</span>
+            </button>
+          )}
+          <div className={folded ? "hidden" : ""}>
+          {showResults && (
+            <button
+              onClick={() => setInputOpen(false)}
+              className="mb-2 flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-semibold text-slate-500 transition hover:text-indigo-700"
+            >
+              <PanelLeftClose className="size-4" /> Hide input
+            </button>
+          )}
           <InputPanel
             mode={mode}
             onMode={setMode}
@@ -223,6 +266,7 @@ export function Workbench() {
             onAnalyze={analyze}
             error={error}
           />
+          </div>
         </div>
 
         {showResults && (
@@ -256,7 +300,7 @@ export function Workbench() {
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={EXAMPLES[0].image} alt="" className="h-12 w-20 rounded-lg border border-indigo-100 object-cover" />
                 <span>
-                  <b>Example result</b> for a simulated blot. Upload your own on the left to get yours.
+                  <b>Example result</b> for a simulated blot. Open <b>Input</b> to upload your own.
                 </span>
               </div>
             )}
