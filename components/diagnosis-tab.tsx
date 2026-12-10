@@ -76,18 +76,28 @@ export function DiagnosisTab({ analysis, submitted }: { analysis: Analysis; subm
       </div>
 
       {analysis.assumptions && analysis.assumptions.length > 0 && (
-        <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-          <div className="mb-1 flex items-center gap-1.5 font-semibold">
-            <AlertTriangle className="size-3.5" />
-            Assumptions made in this {L.noun}
+        <details className="group rounded-lg border border-slate-200 bg-white text-xs text-slate-700">
+          <summary className="flex cursor-pointer list-none items-center gap-1.5 px-3 py-2 marker:hidden [&::-webkit-details-marker]:hidden">
+            <AlertTriangle className="size-3.5 text-amber-600" />
+            <span className="whitespace-nowrap font-semibold text-slate-800">
+              {analysis.assumptions.length === 1 ? "1 thing" : `${analysis.assumptions.length} things`} the AI had to guess
+            </span>
+            <span className="text-slate-500">· check them to make this {L.noun} more accurate</span>
+            <span className="ml-auto text-indigo-700 group-open:hidden">Show</span>
+            <span className="ml-auto hidden text-indigo-700 group-open:inline">Hide</span>
+          </summary>
+          <div className="border-t border-slate-100 px-3 py-2">
+            <ul className="list-disc space-y-0.5 pl-5">
+              {analysis.assumptions.map((a, i) => (
+                <li key={i}>{a}</li>
+              ))}
+            </ul>
+            <p className="mt-1.5 text-slate-500">
+              If any guess is wrong, the advice built on it may be too. Add the missing detail in Quick context or
+              Protocol and re-run for a {L.noun} based on your facts, not guesses.
+            </p>
           </div>
-          <ul className="list-disc space-y-0.5 pl-5">
-            {analysis.assumptions.map((a, i) => (
-              <li key={i}>{a}</li>
-            ))}
-          </ul>
-          <p className="mt-1.5 text-amber-800">Add details in Quick context or Protocol and re-run to remove these assumptions.</p>
-        </div>
+        </details>
       )}
 
       <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-4">
