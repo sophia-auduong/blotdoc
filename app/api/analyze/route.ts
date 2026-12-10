@@ -32,6 +32,7 @@ const JSON_SPEC = `Respond ONLY with a valid JSON object matching this exact str
   "suggested_load_ug": 30
 }
 Rules: "confidence" is a number between 0 and 1. "likelihood" must be "High", "Medium", or "Low".
+Never give opposite fixes for the same setting (e.g. raise AND dilute antibody); if the direction is unclear, say "titrate".
 Provide 3 observations, 3 root_causes, and 4 checklist items in total, shared across the issues (cover each issue at least once).
 Root causes and checklist: for each issue, use the matching FAILURE PATTERNS entry first, and put its named "Fix:" actions in the checklist before general advice.
 "issues": list a second or third issue ONLY if it is clearly visible on its own; most blots have one. With no description from the user, default to one issue unless a second is unmistakable. Never list a cause as an issue (e.g. low protein load explains Weak Signal; it is not a separate "Loading Control Issue" unless the loading control itself is uneven).
@@ -175,6 +176,7 @@ export async function POST(req: Request) {
     const bandInfo = str(body.bandInfo, MAX_CONTEXT_CHARS)
     const symptom = str(body.symptom, MAX_CONTEXT_CHARS)
     const imageSource = str(body.imageSource, 20)
+    const expectedDiff = body.expectedDiff === true
 
     // Review mode is protocol-only; ignore any image sent with it.
     let imageBase64: string | undefined
@@ -227,6 +229,9 @@ export async function POST(req: Request) {
               "MODE: TROUBLESHOOT. Analyze this failed Western blot.",
               `Which band is which (target name may be withheld): ${bandInfo || "(not provided)"}`,
               `What looks wrong (user's words): ${symptom || "(not provided)"}`,
+              expectedDiff
+                ? "User says target differences between lanes are EXPECTED (e.g. treatment changes expression): do not call uneven target intensity a failure unless lane widths or the loading control are also uneven."
+                : "",
               `Image source: ${IMAGE_SOURCE_LABEL[imageSource] || "(not provided)"}`,
               `Protocol:\n${protocol || "(not provided)"}`,
               protocol ? checksForPrompt(checks) : "",

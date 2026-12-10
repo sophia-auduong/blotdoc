@@ -18,6 +18,7 @@ const EXAMPLE_CONTEXT: QuickContext = {
   bandInfo: "Single target band, p-ERK ~42/44 kDa; no loading control on this blot",
   symptom: "Whole membrane dark/hazy, target band barely visible",
   imageSource: "film",
+  expectedDiff: false,
 }
 
 const SOURCES: { value: ImageSource; label: string }[] = [
@@ -58,6 +59,7 @@ const SYMPTOMS = [
   "Some lanes fainter",
   "Smears",
   "Spots or blotches",
+  "Uneven lane widths",
 ]
 
 const symptomParts = (text: string) => text.split(/\s*;\s*/).filter(Boolean)
@@ -340,7 +342,21 @@ export function InputPanel(props: Props) {
             />
           </div>
 
-          {bandField}
+          <div className="space-y-2">
+            {bandField}
+            <label className="flex cursor-pointer items-start gap-2 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                checked={!!context.expectedDiff}
+                onChange={(e) => set({ expectedDiff: e.target.checked })}
+                className="mt-0.5 size-4 accent-indigo-600"
+              />
+              <span>
+                Differences between lanes are expected
+                <span className="text-slate-400"> (e.g. treatment changes expression)</span>
+              </span>
+            </label>
+          </div>
 
           {/* Optional details */}
           <details className="group rounded-2xl border border-slate-200 open:bg-slate-50/50">

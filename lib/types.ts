@@ -26,6 +26,7 @@ export interface QuickContext {
   bandInfo: string // which band is which + expected kDa
   symptom: string // what looks wrong, in a few words
   imageSource: ImageSource
+  expectedDiff?: boolean // lane-to-lane target differences are intended (e.g. treatment changes expression)
 }
 
 export type Mode = "troubleshoot" | "review"

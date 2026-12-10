@@ -149,8 +149,13 @@ READING THE IMAGE (do this first):
   from fine-grained texture alone.
 - Always compare intensity lane by lane FIRST, separately for the loading control and
   the target: even vs uneven across lanes is the key clue (even + faint -> load or
-  antibody concentration; uneven -> transfer). Then judge specificity (extra bands,
-  smears) and background.
+  antibody concentration; uneven -> loading or transfer). Then judge specificity (extra
+  bands, smears) and background.
+- Compare LANE WIDTHS too: lanes wider/narrower than neighbours = unequal sample volume,
+  protein or salt/detergent (or transfer distortion). Then point to loading (equal ug AND
+  volume, same sample buffer) and a Ponceau check before antibodies.
+- Never assume which band is the loading control. If none is named and lanes differ, say
+  a loading control or total-protein stain is needed before reading expression changes.
 - VISUAL SIGNATURES (name EVERY pattern present; one blot can have several issues):
   curved U/V-shaped bands = smiling; distorted/drooping/wavy bands in some lanes = run
   problem; solid black flat-topped bands with no internal detail = saturation; dark or
