@@ -74,7 +74,7 @@ export default function ResultsPage() {
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-6 py-4">
           <div>
-            <div className="text-xl font-bold tracking-tight">Blot<span className="text-indigo-600">Doc</span> <span className="font-semibold text-slate-400">· Results</span></div>
+            <Link href="/" className="text-xl font-bold tracking-tight hover:opacity-80">Blot<span className="text-indigo-600">Doc</span> <span className="font-semibold text-slate-400">· Results</span></Link>
             <p className="text-xs text-slate-500">How it was tested, and what changed</p>
           </div>
           <Link href="/" className="rounded-full bg-indigo-600 px-5 py-2 text-sm font-semibold text-white shadow-md shadow-indigo-600/20 hover:bg-indigo-700">

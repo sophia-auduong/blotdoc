@@ -111,6 +111,21 @@ export function Workbench() {
     { id: "history", label: history.length ? `History (${history.length})` : "History", icon: <History className="size-4" /> },
   ]
 
+  /** Back to the landing page: clear inputs and results (history is kept). */
+  function goHome() {
+    if (loading) return
+    setAnalysis(MOCK_ANALYSIS)
+    setMode("troubleshoot")
+    setFile(null)
+    setProtocol("")
+    setContext({ bandInfo: "", symptom: "", imageSource: "" })
+    setError(null)
+    setBrowsing(false)
+    setActiveId(undefined)
+    setTab("diagnosis")
+    window.scrollTo({ top: 0, behavior: "smooth" })
+  }
+
   function openExample() {
     setAnalysis(EXAMPLES[0].analysis)
     setSubmitted({ protocol: "", context: "" })
@@ -131,12 +146,18 @@ export function Workbench() {
     <div className="min-h-screen">
       <header className="sticky top-0 z-20 border-b border-slate-200/70 bg-white/85 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center gap-2.5 px-6 py-3.5">
-          <div className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-700 text-white shadow-sm">
-            <FlaskConical className="size-5" />
-          </div>
-          <h1 className="text-xl font-bold tracking-tight">
-            Blot<span className="text-indigo-600">Doc</span>
-          </h1>
+          <button
+            onClick={goHome}
+            aria-label="BlotDoc home"
+            className="flex items-center gap-2.5 rounded-xl transition hover:opacity-80"
+          >
+            <span className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-700 text-white shadow-sm">
+              <FlaskConical className="size-5" />
+            </span>
+            <h1 className="text-xl font-bold tracking-tight">
+              Blot<span className="text-indigo-600">Doc</span>
+            </h1>
+          </button>
           <nav className="ml-auto flex items-center gap-2">
             {history.length > 0 && (
               <button
